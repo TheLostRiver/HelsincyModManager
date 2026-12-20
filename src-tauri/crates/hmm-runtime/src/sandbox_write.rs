@@ -413,33 +413,25 @@ fn path_components_are_real(root: &Path, path: &Path) -> Result<bool, SandboxWri
 }
 
 fn is_link_or_reparse(metadata: &Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
     {
         use cap_std::fs::MetadataExt as _;
-        metadata.file_attributes() & REPARSE_POINT_ATTRIBUTE != 0
+        if metadata.file_attributes() & REPARSE_POINT_ATTRIBUTE != 0 {
+            return true;
+        }
     }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    metadata.file_type().is_symlink()
 }
 
 fn is_std_link_or_reparse(metadata: &fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt as _;
-        metadata.file_attributes() & REPARSE_POINT_ATTRIBUTE != 0
+        if metadata.file_attributes() & REPARSE_POINT_ATTRIBUTE != 0 {
+            return true;
+        }
     }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    metadata.file_type().is_symlink()
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {
