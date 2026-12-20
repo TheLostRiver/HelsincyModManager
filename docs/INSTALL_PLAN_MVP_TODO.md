@@ -40,8 +40,8 @@ MVP 的目标不是一次性完成所有安装管理能力，而是先形成一�
 - `InstallPlan` 领域模型、目标路径校验、冲突模型和只读计划预览。
 - 后端驱动的 `preview_imported_mod_install_plan`，从已导入 Mod 的受控 sandbox 和 game adapter 生成计划输入。
 - CORE-PREF-01 app-level prerequisite decision：install/true reinstall preview、桌面 runner 和
-  Sandbox CLI 复用同一个 provider；required missing/rules unavailable 为 blocked，未知签名为
-  warning，锁内重验绑定 status、stable codes 与 rules version。
+  Sandbox CLI 复用同一个 provider。前置缺失、配置异常或签名未验证为 warning，规则不可用为
+  blocked。锁前重验绑定 status、stable codes 与 rules version。
 - 最小前端 typed API 和计划预览 UI。
 - 安装提交服务、JSON manifest 仓储、备份和失败回滚骨架。
 - JSON manifest 仓储可读取已有 profile manifest；安装提交会按目标路径合并 manifest 条目，保留未触达的旧条目，并在替换已有托管目标时保留旧 `backup_ref` 恢复语义。
@@ -998,7 +998,7 @@ Tauri/CLI/frontend 投影和脱敏回归。manifest-backed 前置 Mod、更多�
 范围：
 
 - 后端基于已导入 metadata、adapter 规则和 manifest 摘要判断。
-- 缺失必需前置时阻断安装。
+- 缺失必需前置时提示对 Mod 运行的影响，允许安装。
 - 可选前置或弱风险给出警告。
 - 前端只展示后端给出的结构化结果。
 
@@ -1010,7 +1010,7 @@ Tauri/CLI/frontend 投影和脱敏回归。manifest-backed 前置 Mod、更多�
 
 验收标准：
 
-- 必需前置缺失可阻断。
+- 必需前置缺失时仍能安装和重装。
 - warning 和 blocking conflict 明确区分。
 - 文档同步说明错误码和 UI 行为。
 

@@ -636,6 +636,8 @@ pub struct TaskProgressEventDto {
     pub message: Option<String>,
     pub error: Option<String>,
     pub result_ref: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub prerequisite_warnings: Vec<GamePrerequisiteDecisionCodeDto>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1520,6 +1522,11 @@ impl From<TaskProgressEvent> for TaskProgressEventDto {
             message: event.message,
             error: event.error,
             result_ref: event.result_ref,
+            prerequisite_warnings: event
+                .prerequisite_warnings
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         }
     }
 }

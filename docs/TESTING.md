@@ -866,8 +866,9 @@ CLI-2C 单项 lifecycle binary E2E 继续只使用 TEMP/artificial fixture，必
   只签发 5 分钟 path-free token，过期或计划/source/manifest/recovery 变化后旧 token fail closed。
 - install blocking plan 不签发 token；uninstall/recovery E2E 必须覆盖聚合计数不变但结构化
   manifest/recovery record 变化时旧 token 仍在 task/game write 前拒绝。
-- install/reinstall preview 必须投影同一个 `prerequisiteDecision`。required missing 与 rules
-  unavailable 为 `blocked` 且不签 token；`signature_unverified` 为显式 `warning` 且可继续。
+- install/reinstall preview 必须投影同一个 `prerequisiteDecision`。前置文件缺失、配置异常或签名未验证
+  为显式 `warning`，其他条件满足时可签 token。规则不可用或损坏仍为 `blocked` 且不签 token。
+  临时目录完全没有前置时，覆盖安装、重装和卸载还原。快捷安装完成通知和批量预览都要显示提醒。
   decision token facts 必须绑定 status、stable codes 与 rules version。
 - 桌面 install/reinstall/initial-retarget runner 在获取 game/profile 写锁前完成最终 decision 重读；
   blocked 或 preview 后漂移必须在 manifest/source/snapshot/commit/staging/game write 前拒绝，

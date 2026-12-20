@@ -176,6 +176,10 @@
   border-color: color-mix(in srgb, var(--color-success-dot) 44%, var(--color-border));
 }
 
+.mod-lifecycle-feedback__toast.is-warning {
+  border-color: color-mix(in srgb, var(--color-warning-text) 44%, var(--color-border));
+}
+
 .mod-lifecycle-feedback__toast.is-danger {
   border-color: color-mix(in srgb, var(--color-danger-dot) 44%, var(--color-border));
 }
@@ -188,6 +192,10 @@
 
 .mod-lifecycle-feedback__toast.is-success .mod-lifecycle-feedback__toast-icon {
   color: var(--color-success-dot);
+}
+
+.mod-lifecycle-feedback__toast.is-warning .mod-lifecycle-feedback__toast-icon {
+  color: var(--color-warning-text);
 }
 
 .mod-lifecycle-feedback__toast.is-danger .mod-lifecycle-feedback__toast-icon {

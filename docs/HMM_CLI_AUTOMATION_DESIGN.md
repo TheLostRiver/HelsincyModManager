@@ -891,8 +891,9 @@ immutable opener 不提供跨进程快照锁；需要一致结果的 backup 查�
 - `GamePrerequisiteDecisionProvider` 是 desktop、CLI、install 和 true reinstall 的 app-level
   单一事实源；transport 不解析诊断 message、路径或 MHW:I 规则。
 - install/reinstall preview 都返回 `prerequisiteDecision { status, rulesVersion, codes }`。
-  required missing、rules unavailable/corrupted 和无法证明的状态为 `blocked`，不签 token；
-  `signature_unverified` 为显式 `warning`，允许继续但不能显示为 success。
+  规则不可用或损坏、无法证明的状态为 `blocked`，不签 token。
+  前置文件缺失、配置异常或签名未验证为显式 `warning`，允许继续但不能显示为预检通过。
+  人类可读的安装和重装预览列出前置状态和问题码，批量预览按提醒码汇总受影响的条目数。
 - install lifecycle token 直接绑定 decision facts；reinstall 内部 token 绑定 decision，外层
   Sandbox token 绑定完整 preview/internal token。规则版本、codes 或 status 漂移都会使旧 token
   失效。
@@ -903,8 +904,7 @@ immutable opener 不提供跨进程快照锁；需要一致结果的 backup 查�
 
 完成定义：
 
-- install/reinstall 的 required-missing blocked/no-token 与 unverified warning/token 由真实 binary
-  contract 固定。
+- 真实 binary 测试覆盖前置缺失时的安装和重装、签名未验证时的 warning/token 及规则损坏时的 blocked/no-token。
 - 桌面 install/reinstall runner 的锁前 decision drift tests 证明 prerequisite provider 不在写锁内
   调用，且发生漂移时 commit service 和文件写入未发生。
 - Tauri DTO、frontend typed contract 和 UI warning/blocked 状态消费同一 decision。

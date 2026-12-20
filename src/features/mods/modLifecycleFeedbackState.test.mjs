@@ -9,8 +9,9 @@ import {
   shouldFailClosedManagedInstallTerminal,
 } from "./modLifecycleFeedbackState.ts";
 import { modLifecycleCopy } from "./modLifecycleCopy.ts";
+import { nextManagedInstallTaskStateFromProgress } from "./modInstallTaskState.ts";
 
-const zhToasts = modLifecycleCopy.zh_cn.terminalToasts;
+const zhToasts = modLifecycleCopy.zh_cn;
 
 const completedInstall = {
   status: "completed",
@@ -68,6 +69,25 @@ test("success toast requires a verified durable status matching the completed op
     getManagedInstallTerminalToast(completedInstall, { verified: true, status: "not_installed" }, zhToasts),
     null,
   );
+});
+
+test("quick install shows prerequisite warnings only after confirming the install succeeded", () => {
+  const completed = nextManagedInstallTaskStateFromProgress(
+    { ...completedInstall, status: "running", phase: "install.commit.processing" },
+    { kind: "install", taskId: completedInstall.taskId, status: "completed", phase: "install.completed",
+      prerequisiteWarnings: ["missing_required_file", "config_field_mismatch"] },
+    zhToasts.installTask,
+  );
+  assert.deepEqual(
+    getManagedInstallTerminalToast(completed, { verified: true, status: "installed" }, zhToasts),
+    {
+      id: completedInstall.taskId,
+      title: "安装完成",
+      message: "Example Mod · 缺少必要前置文件 · 前置配置未启用必要选项",
+      tone: "warning",
+    },
+  );
+  assert.equal(getManagedInstallTerminalToast(completed, { verified: false, status: null }, zhToasts), null);
 });
 
 test("terminal refresh can publish only for the starting profile and unchanged library revision", () => {

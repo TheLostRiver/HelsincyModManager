@@ -671,6 +671,26 @@ mod task_dto_tests {
         assert!(value["message"].is_null());
         assert!(value["error"].is_null());
         assert!(value["resultRef"].is_null());
+        assert!(value.get("prerequisiteWarnings").is_none());
+    }
+
+    #[test]
+    fn completed_install_exposes_warning_codes_separately_from_audit_errors() {
+        let mut event = TaskProgressEvent::new(
+            "install-123",
+            TaskKind::Install,
+            TaskStatus::Completed,
+            "install.completed",
+        );
+        event.prerequisite_warnings =
+            vec![hmm_app::GamePrerequisiteDecisionCode::MissingRequiredFile];
+        event.error = Some("install_audit_unavailable".to_owned());
+        let value = serde_json::to_value(TaskProgressEventDto::from(event)).expect("serialize dto");
+        assert_eq!(
+            value["prerequisiteWarnings"],
+            serde_json::json!(["missing_required_file"])
+        );
+        assert_eq!(value["error"], "install_audit_unavailable");
     }
 
     #[test]
@@ -692,7 +712,7 @@ mod install_preflight_dto_tests {
             plan: hmm_core::InstallPlan::from_providers(Vec::new()),
             prerequisite_decision: hmm_app::GamePrerequisiteDecision {
                 game_id: hmm_core::GameId::mhw(),
-                status: hmm_app::GamePrerequisiteDecisionStatus::Blocked,
+                status: hmm_app::GamePrerequisiteDecisionStatus::Warning,
                 rules_version: Some(7),
                 codes: vec![
                     hmm_app::GamePrerequisiteDecisionCode::MissingRequiredFile,
@@ -706,7 +726,7 @@ mod install_preflight_dto_tests {
         let serialized = value.to_string();
 
         assert_eq!(value["hasBlockingConflicts"], false);
-        assert_eq!(value["prerequisiteDecision"]["status"], "blocked");
+        assert_eq!(value["prerequisiteDecision"]["status"], "warning");
         assert_eq!(value["prerequisiteDecision"]["rulesVersion"], 7);
         assert_eq!(
             value["prerequisiteDecision"]["codes"],

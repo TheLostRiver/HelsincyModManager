@@ -179,8 +179,9 @@ Helsincy Mod Manager 会处理第三方 Mod 压缩包、玩家本地游戏目录
   manifest/recovery record 内容变化即使聚合计数相同也会使旧 token 失效；blocked preview 不签发
   token。
 - install/reinstall 的 token 还绑定 app-level prerequisite decision 的 status、stable codes 与
-  rules version。required missing、规则不可用/损坏或 decision 无法证明时 fail closed；
-  `signature_unverified` 只作为显式 warning。CLI/Tauri lifecycle projection 不返回 prerequisite
+  rules version。规则不可用/损坏、目录不可写或 decision 无法证明时仍拒绝写入。
+  前置文件缺失、配置异常和签名未验证仅作显式 warning，不豁免文件冲突检查或插件选择。
+  CLI/Tauri lifecycle projection 不返回 prerequisite
   issue path、display message、loader config 正文或本地绝对路径。提交前最终 prerequisite
   规则读取、配置解析和 hash 在获取 game/profile 写锁前完成；写锁内只验证已封存 decision/token
   与受控写入事实，不重复长时间 prerequisite I/O。

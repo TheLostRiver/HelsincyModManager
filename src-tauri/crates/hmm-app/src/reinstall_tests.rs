@@ -68,7 +68,7 @@ fn preview_fixture_returns_expected_counts_without_mutation_or_sensitive_facts()
 }
 
 #[test]
-fn preview_exposes_warning_and_blocks_missing_required_prerequisites_without_token() {
+fn preview_allows_missing_prerequisites_but_blocks_unwritable_directory_without_token() {
     let fixture = Fixture::ready();
     let ready_token = ready_token(&fixture, default_request());
 
@@ -79,6 +79,7 @@ fn preview_exposes_warning_and_blocks_missing_required_prerequisites_without_tok
         .preview(default_request())
         .expect("warning preview remains ready");
     assert_eq!(warning.status, ReinstallPreviewStatus::Ready);
+    assert!(warning.plan_token.is_some());
     assert_eq!(
         warning.prerequisite_decision,
         warning_prerequisite_decision()
@@ -907,7 +908,7 @@ fn warning_prerequisite_decision() -> GamePrerequisiteDecision {
         game_id: hmm_core::GameId::mhw(),
         status: GamePrerequisiteDecisionStatus::Warning,
         rules_version: Some(1),
-        codes: vec![GamePrerequisiteDecisionCode::SignatureUnverified],
+        codes: vec![GamePrerequisiteDecisionCode::MissingRequiredFile],
     }
 }
 
@@ -915,8 +916,8 @@ fn blocked_prerequisite_decision() -> GamePrerequisiteDecision {
     GamePrerequisiteDecision {
         game_id: hmm_core::GameId::mhw(),
         status: GamePrerequisiteDecisionStatus::Blocked,
-        rules_version: Some(1),
-        codes: vec![GamePrerequisiteDecisionCode::MissingRequiredFile],
+        rules_version: None,
+        codes: vec![GamePrerequisiteDecisionCode::GameDirectoryNotWritable],
     }
 }
 

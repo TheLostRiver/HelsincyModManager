@@ -1084,7 +1084,7 @@ mod tests {
     }
 
     #[test]
-    fn runner_blocks_missing_prerequisites_before_materializing_staging() {
+    fn runner_blocks_unwritable_directory_before_materializing_staging() {
         let task_manager = Arc::new(TaskManager::new());
         let planner = Arc::new(RecordingPlanner {
             revalidate_result: Ok(()),
@@ -1108,7 +1108,7 @@ mod tests {
             audit,
         )
         .run_retarget_install_task(&task.task_id, request())
-        .expect_err("missing prerequisites must block retarget install");
+        .expect_err("unwritable directory must block retarget install");
 
         assert_eq!(*planner.build_count.lock().expect("build count"), 0);
         assert_eq!(*planner.discard_count.lock().expect("discard count"), 0);
@@ -1240,8 +1240,8 @@ mod tests {
         GamePrerequisiteDecision {
             game_id: GameId::mhw(),
             status: crate::GamePrerequisiteDecisionStatus::Blocked,
-            rules_version: Some(1),
-            codes: vec![crate::GamePrerequisiteDecisionCode::MissingRequiredFile],
+            rules_version: None,
+            codes: vec![crate::GamePrerequisiteDecisionCode::GameDirectoryNotWritable],
         }
     }
 }

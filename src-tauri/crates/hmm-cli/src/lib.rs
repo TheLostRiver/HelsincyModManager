@@ -2488,6 +2488,9 @@ fn write_human_install_result<W: Write>(
                 "blocking conflicts: {}",
                 snapshot.has_blocking_conflicts
             )?;
+            let prerequisites = &snapshot.prerequisite_decision;
+            write_human_value(writer, "prerequisites", &prerequisites.status)?;
+            write_human_value(writer, "prerequisite issues", &prerequisites.codes)?;
             for (index, action) in snapshot.actions.iter().enumerate() {
                 write_human_value(
                     writer,
@@ -2529,6 +2532,9 @@ fn write_human_install_result<W: Write>(
             writeln!(writer, "actions: {}", plan.plan.action_count)?;
             for reason in &plan.plan.global_blocking_reasons {
                 writeln!(writer, "blocking reason {}: {}", reason.code, reason.count)?;
+            }
+            for warning in &plan.plan.warning_codes {
+                writeln!(writer, "warning {}: {}", warning.code, warning.count)?;
             }
             write_human_value(writer, "preview token", &plan.preview_token)?;
             write_human_value(writer, "preview expires at", &plan.expires_at_unix_millis)
@@ -2577,6 +2583,9 @@ fn write_human_install_result<W: Write>(
             writeln!(writer, "replaced: {}", snapshot.replaced_count)?;
             writeln!(writer, "added: {}", snapshot.added_count)?;
             writeln!(writer, "stale: {}", snapshot.stale_count)?;
+            let prerequisites = &snapshot.prerequisite_decision;
+            write_human_value(writer, "prerequisites", &prerequisites.status)?;
+            write_human_value(writer, "prerequisite issues", &prerequisites.codes)?;
             for reason in &snapshot.blocking_reasons {
                 writeln!(writer, "blocking reason {}: {}", reason.code, reason.count)?;
             }

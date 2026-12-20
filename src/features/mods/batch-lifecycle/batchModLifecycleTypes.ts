@@ -1,5 +1,6 @@
 import type { ReplacementTargetDisplayNames } from "../../replacements/replacementTargetNames";
 import type { TaskStartedDto } from "../modImportTypes";
+import type { GamePrerequisiteDecisionCode } from "../modInstallPlanTypes";
 
 export const BATCH_MOD_LIFECYCLE_SCHEMA_VERSION = 1;
 export const BATCH_MOD_LIFECYCLE_RESULT_PAGE_SIZE = 50;
@@ -89,6 +90,7 @@ export type BatchModLifecyclePreviewDto = {
   operation: BatchModLifecycleOperation;
   executionPolicy: BatchModLifecycleExecutionPolicy;
   itemReasons: BatchModLifecycleReasonSummaryDto[];
+  prerequisiteWarnings?: GamePrerequisiteDecisionCode[];
   globalReasons: BatchModLifecycleReasonSummaryDto[];
   actionSummary: BatchModLifecycleActionSummaryDto;
   readyItemCount: number;

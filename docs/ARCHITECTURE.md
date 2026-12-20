@@ -505,8 +505,9 @@ DependencyRule
 
 app 层把 adapter report 归一化为版本化 `GamePrerequisiteDecision`：
 
-- required missing、规则不可用/损坏、目录或存储不可用为 `blocked`，不得签发计划 token。
-- 签名未命中等可继续状态为 `warning`，允许执行但不能在 UI/CLI 中伪装成“预检通过”。
+- 规则不可用或损坏、目录无效或不可写、存储不可用、检查结果无效为 `blocked`，不得签发计划 token。
+- 前置文件缺失、前置配置异常、签名未验证为 `warning`，允许安装和重装。诊断页保留缺失和配置错误的
+  原始状态，UI/CLI 不得将警告显示为“预检通过”。
 - 只有规则验证完成且没有 issue 才是 `ready`。
 - install、true reinstall、retarget staging、Tauri 和 CLI 必须消费同一个 decision；runner 在获取
   写锁前完成最终 provider 重验并比较 status、stable codes 与 rules version，任何漂移都要求重新

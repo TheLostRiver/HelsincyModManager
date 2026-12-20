@@ -15,7 +15,7 @@ use hmm_core::{
     ModRevisionId, ProfileId, ReplacementTargetId, DEFAULT_BATCH_MAX_ITEMS,
 };
 use hmm_runtime::{BatchLifecycleAutomation, BatchLifecyclePlanRequest};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use tauri::{AppHandle, State};
 
 pub const BATCH_MOD_LIFECYCLE_SCHEMA_VERSION: u32 = 1;
@@ -370,7 +370,11 @@ fn project_preview(preview: hmm_app::BatchPlanPreview) -> BatchModLifecyclePrevi
         .items
         .iter()
         .flat_map(|item| item.blocking_reasons.iter().cloned());
+    let mut prerequisite_warnings = BTreeSet::new();
     for item in &plan.items {
+        if item.prerequisite.status == hmm_core::BatchPreflightStatus::Warning {
+            prerequisite_warnings.extend(item.prerequisite.codes.iter().cloned());
+        }
         action_summary.actions += item.action_summary.actions;
         action_summary.retained += item.action_summary.retained;
         action_summary.replaced += item.action_summary.replaced;
@@ -386,6 +390,7 @@ fn project_preview(preview: hmm_app::BatchPlanPreview) -> BatchModLifecyclePrevi
         operation: plan.operation,
         execution_policy: plan.execution_policy,
         item_reasons: aggregate_reasons(item_reason_codes),
+        prerequisite_warnings: prerequisite_warnings.into_iter().collect(),
         global_reasons: plan
             .global_blocking_reasons
             .iter()

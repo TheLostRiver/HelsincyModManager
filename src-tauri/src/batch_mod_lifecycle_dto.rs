@@ -144,6 +144,9 @@ pub struct BatchModLifecyclePreviewDto {
     pub execution_policy: BatchExecutionPolicy,
     /// Aggregated item-level blocking reasons across all items.
     pub item_reasons: Vec<BatchModLifecycleReasonSummaryDto>,
+    /// Distinct prerequisite warning codes, independent of blocking reasons.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub prerequisite_warnings: Vec<String>,
     /// Global plan-level blocking reasons.
     pub global_reasons: Vec<BatchModLifecycleReasonSummaryDto>,
     /// Sum of per-item action summaries.
@@ -433,6 +436,7 @@ mod tests {
                 code: "install_plan_conflict".to_owned(),
                 count: 2,
             }],
+            prerequisite_warnings: vec!["missing_required_file".to_owned()],
             global_reasons: vec![BatchModLifecycleReasonSummaryDto {
                 code: "batch_global_target_conflict".to_owned(),
                 count: 1,
@@ -454,6 +458,7 @@ mod tests {
         assert_eq!(value["operation"], "install");
         assert_eq!(value["executionPolicy"], "stop_on_failure");
         assert_eq!(value["itemReasons"][0]["code"], "install_plan_conflict");
+        assert_eq!(value["prerequisiteWarnings"][0], "missing_required_file");
         assert_eq!(value["globalReasons"][0]["count"], 1);
         assert_eq!(value["actionSummary"]["added"], 3);
         assert_eq!(value["readyItemCount"], 0);

@@ -904,7 +904,7 @@ fn sandbox_install_plan_requires_a_game_directory_to_resolve_the_installation() 
 }
 
 #[test]
-fn sandbox_install_plan_blocks_missing_required_prerequisites_without_token() {
+fn sandbox_install_plan_warns_and_issues_a_token_without_prerequisites() {
     let sandbox = tempfile::tempdir().expect("sandbox");
     let game_root = create_game_fixture(sandbox.path(), true);
     write_game_config(sandbox.path(), &game_root);
@@ -918,22 +918,52 @@ fn sandbox_install_plan_blocks_missing_required_prerequisites_without_token() {
     );
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr_text(&output));
-    let value: Value =
-        serde_json::from_str(&stdout_text(&output)).expect("blocked install plan json");
-    assert_eq!(value["result"]["prerequisiteDecision"]["status"], "blocked");
+    let value: Value = serde_json::from_str(&stdout_text(&output)).expect("install plan json");
+    assert_eq!(value["result"]["prerequisiteDecision"]["status"], "warning");
     assert_eq!(value["result"]["prerequisiteDecision"]["rulesVersion"], 1);
     assert!(value["result"]["prerequisiteDecision"]["codes"]
         .as_array()
         .expect("prerequisite decision codes")
         .iter()
         .any(|code| code == "missing_required_file"));
+    assert!(value["result"]["planToken"].as_str().is_some());
+    assert!(value["result"]["expiresAtUnixMillis"].as_u64().is_some());
+    let human = hmm_install_in_sandbox(
+        sandbox.path(),
+        "human",
+        &["plan", "--profile", "default", "--mod", "mod-a"],
+    );
+    assert!(human.status.success());
+    assert!(stdout_text(&human).contains("prerequisites: warning"));
+    assert!(stdout_text(&human).contains("prerequisite issues: missing_required_file"));
+    assert_eq!(tree_snapshot(sandbox.path()), before);
+}
+
+#[test]
+fn sandbox_install_plan_still_blocks_corrupt_rules_without_token() {
+    let sandbox = tempfile::tempdir().expect("sandbox");
+    let game_root = create_game_fixture(sandbox.path(), true);
+    write_game_config(sandbox.path(), &game_root);
+    write_mod_catalog_and_sandbox(sandbox.path());
+    let rules = sandbox.path().join("config/prerequisite-rules");
+    fs::create_dir_all(&rules).expect("create rules directory");
+    fs::write(rules.join("mhw.json"), b"{").expect("write corrupt rules");
+    let before = tree_snapshot(sandbox.path());
+    let output = hmm_install_in_sandbox(
+        sandbox.path(),
+        "json",
+        &["plan", "--profile", "default", "--mod", "mod-a"],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr_text(&output));
+    let value: Value = serde_json::from_str(&stdout_text(&output)).expect("install plan json");
+    assert_eq!(value["result"]["prerequisiteDecision"]["status"], "blocked");
     assert!(value["result"].get("planToken").is_none());
     assert!(value["result"].get("expiresAtUnixMillis").is_none());
     assert_eq!(tree_snapshot(sandbox.path()), before);
 }
 
 #[test]
-fn sandbox_reinstall_preview_blocks_missing_prerequisites_without_token() {
+fn sandbox_reinstall_without_prerequisites_still_requires_an_installed_mod() {
     let sandbox = tempfile::tempdir().expect("sandbox");
     let game_root = create_game_fixture(sandbox.path(), true);
     write_game_config(sandbox.path(), &game_root);
@@ -958,7 +988,7 @@ fn sandbox_reinstall_preview_blocks_missing_prerequisites_without_token() {
     let value: Value =
         serde_json::from_str(&stdout_text(&output)).expect("blocked reinstall preview json");
     assert_eq!(value["result"]["status"], "blocked");
-    assert_eq!(value["result"]["prerequisiteDecision"]["status"], "blocked");
+    assert_eq!(value["result"]["prerequisiteDecision"]["status"], "warning");
     assert_eq!(value["result"]["prerequisiteDecision"]["rulesVersion"], 1);
     assert!(value["result"]["prerequisiteDecision"]["codes"]
         .as_array()
@@ -967,7 +997,7 @@ fn sandbox_reinstall_preview_blocks_missing_prerequisites_without_token() {
         .any(|code| code == "missing_required_file"));
     assert_eq!(
         value["result"]["blockingReasons"][0]["code"],
-        "prerequisites_blocked"
+        "not_installed"
     );
     assert!(value["result"].get("planToken").is_none());
     assert!(value["result"].get("expiresAtUnixMillis").is_none());
@@ -1763,7 +1793,6 @@ fn sandbox_install_apply_binary_writes_only_fixture_tree_and_emits_jsonl() {
 fn sandbox_install_batch_plan_returns_preview_token_without_sensitive_fields() {
     let sandbox = tempfile::tempdir().expect("sandbox");
     let game_root = create_game_fixture(sandbox.path(), true);
-    write_unverified_prerequisite_fixture(&game_root);
     write_game_config(sandbox.path(), &game_root);
     write_mod_catalog_and_sandbox(sandbox.path());
     let before = tree_snapshot(sandbox.path());
@@ -1796,6 +1825,12 @@ fn sandbox_install_batch_plan_returns_preview_token_without_sensitive_fields() {
         "package-a"
     );
     assert_eq!(value["result"]["plan"]["items"][0]["modId"], "mod-a");
+    let prerequisite = &value["result"]["plan"]["items"][0]["prerequisite"];
+    assert_eq!(prerequisite["status"], "warning");
+    assert_eq!(
+        prerequisite["codes"],
+        serde_json::json!(["missing_required_file"])
+    );
     assert!(value["result"]["plan"]["items"][0]
         .get("actionSummary")
         .is_some());
@@ -3243,14 +3278,13 @@ fn sandbox_install_batch_apply_rejects_stale_preview_before_sealing_or_writing()
 }
 
 #[test]
-fn sandbox_reinstall_binary_replaces_revision_and_restores_exact_baseline() {
+fn sandbox_reinstall_binary_replaces_revision_and_restores_exact_baseline_without_prerequisites() {
     let sandbox = tempfile::tempdir().expect("sandbox");
     let outside = tempfile::tempdir().expect("outside");
     let sentinel = outside.path().join("sentinel.bin");
     fs::write(&sentinel, b"outside").expect("write sentinel");
     write_sandbox_marker(sandbox.path());
     let game_root = create_game_fixture(sandbox.path(), true);
-    write_unverified_prerequisite_fixture(&game_root);
     let models_root = game_root.join("nativePC/models");
     fs::create_dir_all(&models_root).expect("create reinstall fixture parent");
     fs::write(models_root.join("replaced.mod3"), b"game-replaced")
@@ -3377,7 +3411,7 @@ fn sandbox_reinstall_binary_replaces_revision_and_restores_exact_baseline() {
             .as_array()
             .expect("prerequisite warning codes")
             .iter()
-            .any(|code| code == "signature_unverified"));
+            .any(|code| code == "missing_required_file"));
         assert_eq!(preview_value["result"]["installedRevisionId"], "package-v1");
         assert_eq!(
             preview_value["result"]["candidateRevisionId"],
