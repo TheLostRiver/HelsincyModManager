@@ -5,16 +5,16 @@
 
 ---
 
-# Helsincy Mod Manager 0.1.2-alpha
+# Helsincy Mod Manager 0.1.3-alpha
 
-第三个 Alpha 版本 · Third Alpha Release
+第四个 Alpha 版本 · Fourth Alpha Release
 
 ---
 
 ## 中文说明
 
-**版本**：`0.1.2-alpha`
-**发布日期**：2026-10-24
+**版本**：`0.1.3-alpha`
+**发布日期**：2026-12-20
 **发布类型**：Alpha —— 主体功能已经可用、界面也已稳定；Alpha 阶段可能存在一些 Bug，欢迎反馈
 **支持平台**：Windows x64（Tier 1）。Linux / Steam Deck 未经实机验证，不作为支持平台。
 
@@ -39,20 +39,18 @@ Mod 管理器：导入与管理 Mod、装备重定向，以及独立于 Mod 功�
 - **手动、自动与系统级后台备份**：支持手动备份与定时自动备份，HMM 完全关闭后仍可由 Windows 计划任务继续运行。
 - **三语界面**：简体中文、日本語、English，可跟随系统语言。
 
-功能细节见 [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/main/docs/PROJECT_FEATURES.md)。
+功能细节见 [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.3-alpha/docs/PROJECT_FEATURES.md)。
 
 ### 本版本更新
 
-#### 游戏已经关闭，却仍提示「游戏正在运行」
+#### 前置文件缺失时也能安装 Mod
 
-部分玩家遇到过：游戏早已退出，HMM 仍判定游戏在运行，于是**拒绝安装、卸载、恢复与存档还原**
-（批量安装结果显示 `install_blocked_game_running`），**自动存档备份也被一直延后**，直到重启电脑才恢复。
+过去，即使某个 Mod 不需要加载器，缺少前置文件也会挡住安装。现在，**即使没有安装任何前置文件，
+也可以先安装 Mod**。加载器配置有误或签名未验证时同样只显示提醒。
 
-- 原因：Windows 的进程列表里可能残留一条与游戏同名、但实际早已停止运行（没有任何线程）的记录，
-  实测可在游戏退出后滞留数天，直到重启电脑。旧版本只比对进程名，会把它当成游戏仍在运行。
-- 现在：这类没有线程的残留不再算作游戏在运行。**游戏真正运行时仍会照常拦截写入**，
-  包括残留还在、你又重新启动了游戏的情况。
-- 本次修复不改动安装清单、备份格式与数据库结构，升级后无需重新扫描 Mod 库。
+- 普通安装、重装、批量安装和替换目标安装都适用。快捷安装直接在完成通知中提示，无需多点一次确认。
+- 需要这些前置的 Mod 可能暂时无法生效。请在「前置环境」查看详情，按原作者的说明补齐后重新检查。
+- 游戏运行中、目录不可写或存在阻断级文件冲突时，HMM 仍会阻止写入。安装清单、备份和回滚流程保持不变。
 
 ### 已知限制
 
@@ -93,18 +91,14 @@ Mod 管理器：导入与管理 Mod、装备重定向，以及独立于 Mod 功�
 
 ### 校验
 
-下载后用同版本的 `SHA256SUMS-0.1.2-alpha.txt` 核对文件哈希：
-
-```text
-ca650519e9e85e8aa8d09f8315a18c1e44ee21e4237e376e0f594f5797161294  HelsincyModManager-0.1.2-alpha-windows-x64-setup.exe
-```
+下载后，用下方附件 [SHA256SUMS-0.1.3-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.3-alpha/SHA256SUMS-0.1.3-alpha.txt) 核对 Windows x64 安装包的 SHA-256。
 
 ---
 
 ## English
 
-**Version**: `0.1.2-alpha`
-**Release date**: 2026-10-24
+**Version**: `0.1.3-alpha`
+**Release date**: 2026-12-20
 **Release type**: Alpha — core features are usable and the UI is stable; expect some bugs during the Alpha stage
 **Supported platform**: Windows x64 (Tier 1). Linux / Steam Deck are unverified and not supported.
 
@@ -139,24 +133,22 @@ backups that stay independent of mod management.
   backups that keep running via a Windows scheduled task after HMM is fully closed.
 - **Trilingual UI**: 简体中文, 日本語, English, with an option to follow the system language.
 
-See [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/main/docs/PROJECT_FEATURES.md) for details.
+See [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.3-alpha/docs/PROJECT_FEATURES.md) for details.
 
 ### Updated in this release
 
-#### "Game is running" no longer appears after the game has closed
+#### Install mods even when prerequisites are missing
 
-Some players found that HMM still considered the game running long after it had exited, so it
-**refused to install, uninstall, recover, or restore saves** (batch install results showed
-`install_blocked_game_running`), and **automatic save backups kept getting postponed** until the PC
-was restarted.
+Previously, missing prerequisites could block every mod, even those that did not need a loader.
+**You can now install mods without any prerequisites installed.** Missing files, loader configuration
+issues and unverified signatures appear as warnings.
 
-- Cause: the Windows process list can keep a leftover entry with the game's name that has in fact
-  stopped running (it has no threads left). It was observed to linger for days after the game exited,
-  until a reboot. Earlier versions matched on the process name only and mistook it for the running game.
-- Now: such thread-less leftovers no longer count as the game running. **HMM still blocks writes while
-  the game is actually running**, including when a leftover is present and you start the game again.
-- This fix does not change the install manifest, backup format, or database schema, so there is no need
-  to rescan your mod library after upgrading.
+- This applies to installs, reinstalls, batch operations and retargeting. Quick installs show a warning
+  in the completion notice without an extra confirmation.
+- Mods that depend on these files may not work until you add them. Check the prerequisites panel for
+  details, follow the original author's instructions and run the check again.
+- HMM still blocks writes when the game is running, the directory is not writable or files conflict.
+  Install manifests, backups and rollback work as before.
 
 ### Known limitations
 
@@ -201,8 +193,4 @@ Click **More info** → **Run anyway** to continue.
 
 ### Verification
 
-Verify the downloaded file against the matching `SHA256SUMS-0.1.2-alpha.txt`:
-
-```text
-ca650519e9e85e8aa8d09f8315a18c1e44ee21e4237e376e0f594f5797161294  HelsincyModManager-0.1.2-alpha-windows-x64-setup.exe
-```
+Check the Windows x64 installer against [SHA256SUMS-0.1.3-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.3-alpha/SHA256SUMS-0.1.3-alpha.txt) attached below.
