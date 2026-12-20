@@ -115,12 +115,18 @@ test("both verification entrypoints execute Windows packaging tests and propagat
   assert.match(bash, /^set -euo pipefail$/m);
 });
 
-test("release checks linked GUI and sidecars before collecting or uploading artifacts", () => {
+test("release checks the GUI and both helpers extracted from the NSIS installer before upload", () => {
   const workflow = readRepoFile(".github/workflows/release.yml");
-  assert.match(workflow, /^ {8}run: node scripts\/check-windows-binaries\.mjs target\/release$/m);
   assertOrdered(workflow, [
     "run: corepack pnpm run tauri:build",
-    "- name: Verify Windows binary dependencies and subsystems\n        shell: bash\n        run: node scripts/check-windows-binaries.mjs target/release",
+    "- name: Verify Windows binary dependencies and subsystems",
+    "$installers = @(Get-ChildItem -LiteralPath 'target/release/bundle/nsis' -Filter '*.exe' -File)",
+    "if ($installers.Count -ne 1) { throw",
+    "$payload = New-Item -ItemType Directory",
+    '7z e $installers[0].FullName "-o$($payload.FullName)" hmm-tauri.exe hmm-save-backup-worker.exe hmm-save-backup-installer-cleanup.exe',
+    "if ($LASTEXITCODE -ne 0) { throw",
+    "node scripts/check-windows-binaries.mjs $payload.FullName",
+    "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
     "- name: Collect and rename artifacts",
     "- name: Create draft release",
   ], "release.yml");

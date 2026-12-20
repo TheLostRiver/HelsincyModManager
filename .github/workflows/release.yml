@@ -84,11 +84,17 @@ jobs:
         shell: bash
         run: corepack pnpm run tauri:build
 
-      # Check actual linked EXEs (including the GUI), not just sidecar build flags.
-      # This native build uses target/release; an explicit --target needs its own path.
+      # GUI 与 sidecar 的 Cargo 输出目录不同。只读解包本次 NSIS，检查玩家拿到的三个 EXE。
       - name: Verify Windows binary dependencies and subsystems
-        shell: bash
-        run: node scripts/check-windows-binaries.mjs target/release
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath 'target/release/bundle/nsis' -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) { throw "应当只有一个 NSIS 安装包" }
+          $payload = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid()))
+          7z e $installers[0].FullName "-o$($payload.FullName)" hmm-tauri.exe hmm-save-backup-worker.exe hmm-save-backup-installer-cleanup.exe
+          if ($LASTEXITCODE -ne 0) { throw "无法读取 NSIS 安装包" }
+          node scripts/check-windows-binaries.mjs $payload.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Tauri 产物名带空格且不含平台/架构/渠道信息，与
       # docs/release/发布与产物说明.md 的命名规则不一致，此处统一重命名。

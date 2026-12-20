@@ -1765,8 +1765,13 @@ disposable VM 不预装 Visual C++ Redistributable；主程序和两个 helper �
 
 ```powershell
 node --test scripts/windows-binaries.test.mjs scripts/verify-entrypoints.test.mjs
-# 普通 native release 构建；检查目录内三份短文件名 EXE，不执行它们。
-node scripts/check-windows-binaries.mjs target/release
+# 对唯一的 NSIS 包只读解包，检查三份短文件名 EXE，不执行它们。需安装 7-Zip。
+$installers = @(Get-ChildItem -LiteralPath 'target/release/bundle/nsis' -Filter '*.exe' -File)
+if ($installers.Count -ne 1) { throw "应当只有一个 NSIS 安装包" }
+$payload = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))
+7z e $installers[0].FullName "-o$($payload.FullName)" hmm-tauri.exe hmm-save-backup-worker.exe hmm-save-backup-installer-cleanup.exe
+if ($LASTEXITCODE -ne 0) { throw "无法读取 NSIS 安装包" }
+node scripts/check-windows-binaries.mjs $payload.FullName
 # 显式 --target 构建必须传本次实际输出目录，debug 构建再加 --debug。
 node scripts/check-windows-binaries.mjs target/x86_64-pc-windows-msvc/release
 ```
@@ -1775,7 +1780,8 @@ node scripts/check-windows-binaries.mjs target/x86_64-pc-windows-msvc/release
 UCRT 及其 debug/版本变体；不把正文中的相同字符串误判为导入。三个文件须为完整 x64 PE，release
 均须 `Subsystem=2`；`--debug` 只允许主 GUI 使用 console，两个 helper 仍须无控制台。缺文件、
 坏 PE、越界/未终止目录或名称均须失败。人工 fixture、真实 CLI 正负退出码、构建配置与验证入口
-接线测试纳入 `verify.ps1` 和 `verify.sh`。Release workflow 在收集/上传前检查实际链接产物。
+接线测试纳入 `verify.ps1` 和 `verify.sh`。Release workflow 在收集/上传前用上述方式检查安装包，
+避免依赖 Tauri 是否在 GUI 输出目录保留 sidecar 的临时副本。
 不得用外部 `RUSTFLAGS` / `CARGO_ENCODED_RUSTFLAGS` 覆盖静态 CRT 后跳过门禁；自定义 target-dir/profile
 必须显式传入对应目录，不能检查旧产物。交付测试包还须只读解包，对三份实际 payload 再执行门禁，
 最后在干净 VM 手动安装/启动；导入表通过本身不等于安装态启动通过。
