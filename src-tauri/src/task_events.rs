@@ -230,6 +230,7 @@ mod tests {
             message: Some("not logged".to_owned()),
             error: Some("C:/Users/Alice must not be logged".to_owned()),
             result_ref: Some("not-logged".to_owned()),
+            prerequisite_warnings: Vec::new(),
         }
     }
 

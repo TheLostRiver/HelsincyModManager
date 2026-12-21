@@ -41,6 +41,7 @@ export type ManagedInstallTaskState =
       modId: string;
       modName: string;
       phase: "install.completed" | "install.uninstall.completed";
+      prerequisiteWarnings?: TaskProgressEventDto["prerequisiteWarnings"];
     }
   | {
       status: "failed";
@@ -164,6 +165,9 @@ export function nextManagedInstallTaskStateFromProgress(
       modId: current.modId,
       modName: current.modName,
       phase,
+      ...(phase === "install.completed" && event.prerequisiteWarnings?.length
+        ? { prerequisiteWarnings: event.prerequisiteWarnings }
+        : {}),
     };
   }
 

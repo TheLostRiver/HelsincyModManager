@@ -182,9 +182,7 @@ fn emit_fixture(out: &Path) {
         &artificial_mrl3("wp\\one\\one002\\tex\\weapon_BM"),
     );
     // ---- 前置桩：文件存在但签名必然与 mhw-prerequisites.default.json 不符 ----
-    // 完全缺失会给出 MissingRequiredFile → 前置决策 Blocked，真机验收走不下去；
-    // 存在但签名不符是 InstalledUnverified → Warning，不阻塞——这正是真实玩家
-    // （loader 版本与规则库签名不一致）最常见的前置状态。
+    // 模拟玩家使用的 loader 版本与规则库签名不一致，触发签名未验证提醒。
     write_file(&game, "dinput8.dll", b"stub-dinput8\n");
     write_file(&game, "loader.dll", b"stub-loader\n");
     write_file(

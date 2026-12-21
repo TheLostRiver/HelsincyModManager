@@ -139,7 +139,7 @@ test("only installed plus ready preview and an inactive task can confirm", () =>
         prerequisiteDecision: {
           status: "warning",
           rulesVersion: 1,
-          codes: ["signature_unverified"],
+          codes: ["missing_required_file", "signature_unverified"],
         },
       },
       { status: "idle" },
@@ -153,8 +153,8 @@ test("only installed plus ready preview and an inactive task can confirm", () =>
         ...readyPreview,
         prerequisiteDecision: {
           status: "blocked",
-          rulesVersion: 1,
-          codes: ["missing_required_file"],
+          rulesVersion: null,
+          codes: ["game_directory_not_writable"],
         },
       },
       { status: "idle" },

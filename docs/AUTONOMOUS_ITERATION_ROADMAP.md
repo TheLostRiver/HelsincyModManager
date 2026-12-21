@@ -284,7 +284,7 @@ CLI-3A 跨进程 admission 均已完成并认证。Sandbox 写能力不因此扩
 - 单项、批量预览、Tauri 和 CLI 只消费同一 app-level decision。
 - 如果现有实现已满足，增加证明性回归测试；发现真实缺口才做最小修复。
 
-完成定义：缺失必需前置在任何写入前阻断；warning 不被误当 success；规则不可用 fail closed 且不泄漏
+完成定义：前置文件缺失或配置异常时提示并允许安装，warning 不被误当 success，规则不可用时拒绝写入且不泄漏
 原始路径或配置。
 
 交付结果：证明性 binary contract 暴露真实分叉后，已增加 app-level decision provider、install/

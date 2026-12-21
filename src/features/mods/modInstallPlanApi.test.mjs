@@ -176,7 +176,7 @@ test("install plan sheet renders backend prerequisite decision without rebuildin
   assert.match(panel, /getPrerequisiteDecisionMessage/);
   assert.match(panel, /getPrerequisiteDecisionCodeLabel/);
   assert.match(labels, /missing_required_file:\s*"缺少必要前置文件"/);
-  assert.match(labels, /signature_unverified:\s*"前置文件签名无法验证"/);
+  assert.match(labels, /signature_unverified:\s*"前置文件签名无法验证，请确认来源可信"/);
   assert.doesNotMatch(panel, /dinput8|loader-config|nativePC|issue\.path/);
 });
 

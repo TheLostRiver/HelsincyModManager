@@ -358,8 +358,8 @@ retention 失败通过独立稳定 health/count 投影，不会改变安装或�
 - lifecycle 写入复用既有 application runner、InstallPlan、backup、manifest、rollback/recovery、
   Task/Audit Log 和共享写锁；Ctrl+C 通过 TaskManager 协作式取消，第二次中断不伪造 cancelled。
 - install/reinstall preview 和桌面 runner 复用同一个 app-level prerequisite decision provider。
-  required missing、rules unavailable/corrupted 与无法证明的状态为 blocked 且不签 token；
-  `signature_unverified` 为显式 warning。token 与锁内重验绑定 status、stable codes 和 rules version。
+  规则不可用或损坏、无法证明的状态为 blocked 且不签 token。
+  前置文件缺失、配置异常或签名未验证为显式 warning。token 与锁前重验绑定 status、stable codes 和 rules version。
 - CLI/Tauri/frontend 只投影 `prerequisiteDecision`，不返回 issue path、display message、配置正文
   或本地绝对路径，也不复制 MHW:I adapter 规则。
 - `hmm install batch plan|apply|result|retry` 已在 Sandbox 接入 T13-02 app service；plan 返回脱敏

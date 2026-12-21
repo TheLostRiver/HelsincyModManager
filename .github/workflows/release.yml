@@ -12,6 +12,10 @@ on:
         description: "版本号（不含 v 前缀），例如 0.1.0-alpha.0"
         required: true
         type: string
+      verify_only:
+        description: "只构建和校验 Windows 安装包，不创建或更新 Release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -84,11 +88,17 @@ jobs:
         shell: bash
         run: corepack pnpm run tauri:build
 
-      # Check actual linked EXEs (including the GUI), not just sidecar build flags.
-      # This native build uses target/release; an explicit --target needs its own path.
+      # GUI 与 sidecar 的 Cargo 输出目录不同。只读解包本次 NSIS，检查玩家拿到的三个 EXE。
       - name: Verify Windows binary dependencies and subsystems
-        shell: bash
-        run: node scripts/check-windows-binaries.mjs target/release
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath 'target/release/bundle/nsis' -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) { throw "应当只有一个 NSIS 安装包" }
+          $payload = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid()))
+          7z e $installers[0].FullName "-o$($payload.FullName)" hmm-tauri.exe hmm-save-backup-worker.exe hmm-save-backup-installer-cleanup.exe
+          if ($LASTEXITCODE -ne 0) { throw "无法读取 NSIS 安装包" }
+          node scripts/check-windows-binaries.mjs $payload.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Tauri 产物名带空格且不含平台/架构/渠道信息，与
       # docs/release/发布与产物说明.md 的命名规则不一致，此处统一重命名。
@@ -182,6 +192,7 @@ jobs:
       # --draft 是刻意的：产物必须经 docs/release/ALPHA_0_ACCEPTANCE.md
       # 人工验收后才能发布，CI 不做这个决定。
       - name: Create draft release
+        if: ${{ !inputs.verify_only }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,7 +211,7 @@ jobs:
 
           $assets = Get-ChildItem release-artifacts | ForEach-Object { $_.FullName }
 
-          $existing = gh release view $tag --json isDraft,targetCommitish 2>$null
+          $existing = gh release view $tag --json isDraft,targetCommitish,assets 2>$null
           if ($LASTEXITCODE -eq 0) {
             $release = $existing | ConvertFrom-Json
 
@@ -208,6 +219,18 @@ jobs:
             # 等于把玩家正在下载的安装包删掉再传一份，中途失败就是资产没了。
             # 已发布 = 人工已按验收清单确认过，此时只能新开版本，不能就地覆盖。
             if (-not $release.isDraft) {
+              # 发布草稿时 GitHub 创建 tag，再次触发本工作流。只有同一提交的
+              # tag push 可以在复核已发布附件后结束，手动发版仍拒绝覆盖。
+              if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and
+                  $release.targetCommitish -ceq $env:GITHUB_SHA) {
+                foreach ($file in $assets) {
+                  $name = Split-Path -Leaf $file
+                  $uploaded = @($release.assets | Where-Object { $_.name -ceq $name -and $_.state -eq 'uploaded' -and $_.size -gt 0 })
+                  if ($uploaded.Count -ne 1) { throw "已发布版本缺少完整附件: $name" }
+                }
+                Write-Host "已确认 $tag 对应本次构建提交，保留已发布的附件。"
+                exit 0
+              }
               throw "release $tag 已发布，拒绝覆盖其资产。要重新发布请改用新版本号。"
             }
 

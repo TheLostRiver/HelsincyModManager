@@ -6,7 +6,7 @@ export type ModLifecycleToast = {
   id: string;
   title: string;
   message: string;
-  tone: "neutral" | "success" | "danger";
+  tone: "neutral" | "success" | "warning" | "danger";
 };
 
 export type ManagedInstallTerminalRefresh = {
@@ -63,8 +63,9 @@ export function shouldFailClosedManagedInstallTerminal(
 export function getManagedInstallTerminalToast(
   task: ManagedInstallTerminalTask,
   refresh: ManagedInstallTerminalRefresh,
-  toasts: ModLifecycleCopy["terminalToasts"],
+  copy: ModLifecycleCopy,
 ): ModLifecycleToast | null {
+  const toasts = copy.terminalToasts;
   if (task.taskId === null || !refresh.verified || refresh.status === null || isPersistentRecoveryStatus(refresh.status)) {
     return null;
   }
@@ -75,6 +76,10 @@ export function getManagedInstallTerminalToast(
     }
 
     const title = task.operation === "uninstall" ? toasts.uninstallCompleted : toasts.installCompleted;
+    if (task.operation === "install" && task.prerequisiteWarnings?.length) {
+      const warnings = task.prerequisiteWarnings.map((code) => copy.prerequisite.codes[code]);
+      return { id: task.taskId, title, message: [task.modName, ...warnings].join(" · "), tone: "warning" };
+    }
     return { id: task.taskId, title, message: task.modName, tone: "success" };
   }
 

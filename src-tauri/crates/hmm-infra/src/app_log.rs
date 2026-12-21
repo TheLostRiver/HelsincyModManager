@@ -704,9 +704,6 @@ fn is_regular_file(metadata: &Metadata) -> bool {
 }
 
 fn is_link_or_reparse(metadata: &Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
     {
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
@@ -714,7 +711,7 @@ fn is_link_or_reparse(metadata: &Metadata) -> bool {
             return true;
         }
     }
-    false
+    metadata.file_type().is_symlink()
 }
 
 #[cfg(unix)]

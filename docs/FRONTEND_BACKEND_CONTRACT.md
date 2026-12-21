@@ -457,7 +457,7 @@ operation、一个 game/profile，最多 100 项；同一 `modId` 重复时整�
 | command | 输入 | 返回 |
 | --- | --- | --- |
 | `get_batch_mod_lifecycle_capability` | 无 | `BatchModLifecycleCapabilityDto`；只包含 `previewAvailable`、`writeAvailable` 和可选稳定 `unavailableReasonCode`。Production/Sandbox 与当前 GUI 数据根一致时可用；不一致为 `batch_data_root_mismatch`，无法解析为 `batch_runtime_unavailable`。DTO 只是交互门禁，写入仍复核作用域、token、计划与游戏根 |
-| `preview_batch_mod_lifecycle` | `request` | 不修改玩家文件或批次记录的 `BatchModLifecyclePreviewDto`；包含 status、operation、policy、item/global reason 聚合、action/retained/replaced/added/stale 聚合、ready/blocked 数量和可选 opaque `previewToken` |
+| `preview_batch_mod_lifecycle` | `request` | 只读 `BatchModLifecyclePreviewDto`，包含 status、operation、policy、item/global reason 聚合、可选的去重前置提醒码 `prerequisiteWarnings`、action/retained/replaced/added/stale 聚合、ready/blocked 数量和可选 opaque `previewToken` |
 | `seal_batch_mod_lifecycle` | 完整 `request`、`previewToken` | `BatchModLifecycleSealDto`；只包含 `batchId`、status、operation、policy、`expiresAtUnixMillis` 和 opaque `planToken` |
 | `start_batch_mod_lifecycle` | `batchId`、`planToken` | `{ task: TaskStartedDto, batchId, attemptNumber }`；同步执行 attempt 0 后在返回前发出唯一 terminal event |
 | `get_batch_mod_lifecycle_result` | `batchId`、`attemptNumber`、可选 `cursor`、可选 `limit` | `BatchModLifecycleResultPageDto`；cursor 只属于该 attempt |
@@ -945,7 +945,11 @@ TaskProgressEventDto
   message
   error
   resultRef
+  prerequisiteWarnings?  // GamePrerequisiteDecisionCode[]，仅 install.completed 有前置提醒时返回
 ```
+
+快捷安装沿用单次操作。前端按 taskId 匹配完成事件，在确认已安装状态后将提醒显示在完成通知中。
+`prerequisiteWarnings` 与审计降级码 `error` 独立，不包含路径、配置或诊断原文。
 
 `phase` 是稳定的点状命名空间字符串，格式为 `<task_kind>.<stage>.<sub>`，前端可据此展示阶段文案，但不能用 `message` 文本做分支。当前已定义的 phase code：
 
@@ -1146,6 +1150,7 @@ type GamePrerequisiteDecisionStatus = "ready" | "warning" | "blocked";
 type GamePrerequisiteDecisionCode =
   | "game_not_configured"
   | "game_directory_invalid"
+  | "game_directory_not_writable"
   | "rules_unavailable"
   | "rules_corrupted"
   | "storage_unavailable"
@@ -1172,6 +1177,9 @@ type GamePrerequisiteDecisionDto = {
 - `rules_unavailable` 表示本地前置规则文件不可读或已损坏；诊断页显示只读告警，install/reinstall
   lifecycle decision 必须 fail closed，不得降级为“已验证通过”。
 - `ready` 表示规则已加载并完成检查；`summaryStatus` 只用于展示聚合诊断，逐项判断应基于 `items[].status` 和 `issues[].code`。
+- 前置文件缺失或配置异常时，诊断报告保留 `summaryStatus: "error"`。安装、重装和替换目标安装
+  统一返回 `warning` 和对应的 `missing_required_file`、`config_read_failed`、`config_invalid_json`
+  或 `config_field_mismatch`。这些提醒不禁用确认按钮，也不抵消计划本身的阻断原因。
 - `installed_unverified` 表示检测到文件存在但签名未命中当前已知规则集；lifecycle decision 必须显式
   返回 `warning`，可以继续但不能在 UI 中显示为“预检通过”。
 - `issues[].path` 只能返回脱敏后的相对路径片段，例如 `dinput8.dll`、`loader-config.json`、`nativePC/plugins/QuestLoader.dll`；DTO、错误消息和日志都不能暴露绝对盘符、用户名或真实游戏目录。
@@ -1749,8 +1757,8 @@ cancel_task(taskId)
 - `preview_imported_mod_install_plan` 是正式前端优先使用的后端驱动预览入口。前端提交 `gameId`、`modId`、layer 摘要和可选 `profileId`；包含政策文件时必须提供 profile。后端通过已持久化导入记录定位受控 sandbox，在 blocking worker 中枚举文件并应用该 profile 的插件选择，生成最终 `InstallPlan`。
 - `preview_imported_mod_install_plan` 不接受 `targetPath`、`allowedTargetRoots`、sandbox/cache 路径、导入包路径或游戏目录路径；DTO 和错误 message 不应包含完整本地路径或第三方 Mod 内容。
 - `preview_imported_mod_install_plan` 返回 flattened `InstallPlanPreviewDto` 加
-  `prerequisiteDecision`。required missing、规则不可用/损坏、目录/存储不可用或 decision 无法证明时
-  为 `blocked`；`signature_unverified` 为 `warning`。通用 `preview_install_plan` 没有游戏上下文，
+  `prerequisiteDecision`。规则不可用/损坏、目录/存储不可用或 decision 无法证明时为 `blocked`。
+  前置文件缺失、配置异常或签名未验证为 `warning`。通用 `preview_install_plan` 没有游戏上下文，
   保持只返回纯计划，不伪造 prerequisite decision。
 - `get_mod_package_contents` 是**只读**的包内容查询（`#354` 切片 D1）：不写盘、不建计划、不改任何既有行为。前端只提交 `gameId` 和 `modId`；后端定位受控 sandbox，返回包内文件的**扁平**清单加内容根解析结果。它存在的意义是让界面先看得见整包——玩家要挑内容根、挑装哪些文件，前提是知道包里有什么。
 - `get_mod_package_contents` 与 `preview_imported_mod_install_plan` 的关键差别是**覆盖面**：后者只列内容根之下的文件，且包内有多个 `nativePC` 时直接返回 `ambiguous_content_root` 而一个文件都不给。多个 `nativePC` 是**需要玩家决定**的状态而不是失败，所以本 command 照常列出整包，并把候选放进 `contentRoot.candidates`。

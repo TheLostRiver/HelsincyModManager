@@ -588,9 +588,6 @@ fn revalidate_scanned_file(source_root: &Path, file: &ScannedSaveFile) -> Result
 }
 
 fn is_symlink_or_reparse_point(metadata: &fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt as _;
@@ -599,7 +596,7 @@ fn is_symlink_or_reparse_point(metadata: &fs::Metadata) -> bool {
             return true;
         }
     }
-    false
+    metadata.file_type().is_symlink()
 }
 
 fn reject_containment(source_root: &Path, backup_dir: &Path) -> Result<()> {

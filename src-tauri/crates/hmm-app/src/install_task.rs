@@ -963,6 +963,9 @@ impl InstallTaskRunner {
                     task.status,
                     INSTALL_COMPLETED_PHASE,
                 );
+                if prerequisite_decision.status == crate::GamePrerequisiteDecisionStatus::Warning {
+                    event.prerequisite_warnings = prerequisite_decision.codes;
+                }
                 if !audit_ok {
                     event.error = Some("install_audit_unavailable".to_owned());
                 }
@@ -2079,7 +2082,11 @@ mod tests {
         let task = task_manager
             .create_task(crate::TaskKind::Install)
             .expect("task can be created");
-        let planner = Arc::new(RecordingInstallPlanner::new(sample_plan()));
+        let planner = Arc::new(RecordingInstallPlanner::with_decisions(
+            sample_plan(),
+            warning_prerequisite_decision(),
+            warning_prerequisite_decision(),
+        ));
         let committer = Arc::new(RecordingInstallCommitter::new(sample_manifest()));
         let audit_log = Arc::new(RecordingAuditLogWriter::default());
         let runner = InstallTaskRunner::with_write_locks(
@@ -2109,6 +2116,14 @@ mod tests {
             ]
         );
         assert!(events.iter().all(|event| event.task_id == task.task_id));
+        assert!(events[..2]
+            .iter()
+            .all(|event| event.prerequisite_warnings.is_empty()));
+        assert_eq!(
+            events[2].prerequisite_warnings,
+            warning_prerequisite_decision().codes
+        );
+        assert!(events[2].error.is_none());
         assert!(events
             .iter()
             .all(|event| event.kind == crate::TaskKind::Install));
@@ -3128,7 +3143,7 @@ mod tests {
     }
 
     #[test]
-    fn run_install_task_blocks_missing_prerequisites_before_write_coordination() {
+    fn run_install_task_blocks_unwritable_directory_before_write_coordination() {
         let task_manager = Arc::new(crate::TaskManager::new());
         let task = task_manager
             .create_task(crate::TaskKind::Install)
@@ -3153,7 +3168,7 @@ mod tests {
 
         let error = runner
             .run_install_task(&task.task_id, sample_request())
-            .expect_err("missing prerequisites must block install");
+            .expect_err("unwritable directory must block install");
 
         assert_eq!(
             error
@@ -3964,7 +3979,7 @@ mod tests {
             game_id: GameId::mhw(),
             status: crate::GamePrerequisiteDecisionStatus::Warning,
             rules_version: Some(1),
-            codes: vec![crate::GamePrerequisiteDecisionCode::SignatureUnverified],
+            codes: vec![crate::GamePrerequisiteDecisionCode::MissingRequiredFile],
         }
     }
 
@@ -3972,8 +3987,8 @@ mod tests {
         GamePrerequisiteDecision {
             game_id: GameId::mhw(),
             status: crate::GamePrerequisiteDecisionStatus::Blocked,
-            rules_version: Some(1),
-            codes: vec![crate::GamePrerequisiteDecisionCode::MissingRequiredFile],
+            rules_version: None,
+            codes: vec![crate::GamePrerequisiteDecisionCode::GameDirectoryNotWritable],
         }
     }
 

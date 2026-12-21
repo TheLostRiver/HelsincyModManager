@@ -47,6 +47,18 @@ pub enum GamePrerequisiteDecisionCode {
 }
 
 impl GamePrerequisiteDecisionCode {
+    // 诊断页仍可标为 Error。前置文件和配置影响 Mod 能否生效，不影响安装写入。
+    fn is_file_warning(&self) -> bool {
+        matches!(
+            self,
+            Self::MissingRequiredFile
+                | Self::SignatureUnverified
+                | Self::ConfigReadFailed
+                | Self::ConfigInvalidJson
+                | Self::ConfigFieldMismatch
+        )
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::GameNotConfigured => "game_not_configured",
@@ -110,11 +122,14 @@ impl GamePrerequisiteDecision {
                 Some(GamePrerequisiteSummaryStatus::Verified) if codes.is_empty() => {
                     GamePrerequisiteDecisionStatus::Ready
                 }
-                Some(GamePrerequisiteSummaryStatus::Warning) if !codes.is_empty() => {
+                Some(
+                    GamePrerequisiteSummaryStatus::Warning | GamePrerequisiteSummaryStatus::Error,
+                ) if !codes.is_empty()
+                    && codes
+                        .iter()
+                        .all(GamePrerequisiteDecisionCode::is_file_warning) =>
+                {
                     GamePrerequisiteDecisionStatus::Warning
-                }
-                Some(GamePrerequisiteSummaryStatus::Error) if !codes.is_empty() => {
-                    GamePrerequisiteDecisionStatus::Blocked
                 }
                 _ => {
                     codes.insert(GamePrerequisiteDecisionCode::DecisionInvalid);
@@ -339,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_required_file_is_a_versioned_blocking_decision() {
+    fn missing_required_file_is_a_versioned_warning() {
         let mut item =
             GamePrerequisiteItem::new("loader", "Loader", GamePrerequisiteItemStatus::Missing);
         item.issues.push(GamePrerequisiteIssue::new(
@@ -356,12 +371,92 @@ mod tests {
             ),
         );
 
-        assert_eq!(decision.status, GamePrerequisiteDecisionStatus::Blocked);
+        assert_eq!(decision.status, GamePrerequisiteDecisionStatus::Warning);
+        assert!(!decision.is_blocked());
         assert_eq!(decision.rules_version, Some(7));
         assert_eq!(
             decision.codes,
             vec![GamePrerequisiteDecisionCode::MissingRequiredFile]
         );
+    }
+
+    #[test]
+    fn missing_and_misconfigured_prerequisites_can_coexist_with_unverified_signatures() {
+        let mut missing =
+            GamePrerequisiteItem::new("missing", "Missing", GamePrerequisiteItemStatus::Missing);
+        missing.issues.push(GamePrerequisiteIssue::new(
+            GamePrerequisiteIssueCode::MissingRequiredFile,
+            "missing.dll",
+        ));
+        let mut config = GamePrerequisiteItem::new(
+            "loader",
+            "Loader",
+            GamePrerequisiteItemStatus::Misconfigured,
+        );
+        for code in [
+            GamePrerequisiteIssueCode::ConfigReadFailed,
+            GamePrerequisiteIssueCode::ConfigInvalidJson,
+            GamePrerequisiteIssueCode::ConfigFieldMismatch,
+        ] {
+            config
+                .issues
+                .push(GamePrerequisiteIssue::new(code, "config.json"));
+        }
+        let mut unverified = GamePrerequisiteItem::new(
+            "plugin",
+            "Plugin",
+            GamePrerequisiteItemStatus::InstalledUnverified,
+        );
+        unverified.issues.push(GamePrerequisiteIssue::new(
+            GamePrerequisiteIssueCode::SignatureUnverified,
+            "plugin.dll",
+        ));
+        let items = vec![missing, config, unverified];
+        let summary = hmm_ports::summarize_prerequisite_items(&items);
+        assert_eq!(summary, GamePrerequisiteSummaryStatus::Error);
+        let decision = GamePrerequisiteDecision::from_report(
+            GamePrerequisiteReport::ready_with_rules_version(
+                GameId::mhw(),
+                Some(1),
+                summary,
+                items,
+            ),
+        );
+        assert_eq!(decision.status, GamePrerequisiteDecisionStatus::Warning);
+        assert_eq!(
+            decision.codes,
+            vec![
+                GamePrerequisiteDecisionCode::MissingRequiredFile,
+                GamePrerequisiteDecisionCode::SignatureUnverified,
+                GamePrerequisiteDecisionCode::ConfigReadFailed,
+                GamePrerequisiteDecisionCode::ConfigInvalidJson,
+                GamePrerequisiteDecisionCode::ConfigFieldMismatch,
+            ]
+        );
+    }
+
+    #[test]
+    fn incomplete_or_invalid_checks_do_not_become_warnings() {
+        let mut item =
+            GamePrerequisiteItem::new("loader", "Loader", GamePrerequisiteItemStatus::Missing);
+        for issues in [
+            vec![],
+            vec![
+                GamePrerequisiteIssue::new(GamePrerequisiteIssueCode::MissingRequiredFile, "file"),
+                GamePrerequisiteIssue::new(GamePrerequisiteIssueCode::RulesCorrupted, "rules"),
+            ],
+        ] {
+            item.issues = issues;
+            let decision = GamePrerequisiteDecision::from_report(
+                GamePrerequisiteReport::ready_with_rules_version(
+                    GameId::mhw(),
+                    Some(1),
+                    GamePrerequisiteSummaryStatus::Error,
+                    vec![item.clone()],
+                ),
+            );
+            assert!(decision.is_blocked());
+        }
     }
 
     #[test]

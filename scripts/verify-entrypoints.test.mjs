@@ -115,14 +115,42 @@ test("both verification entrypoints execute Windows packaging tests and propagat
   assert.match(bash, /^set -euo pipefail$/m);
 });
 
-test("release checks linked GUI and sidecars before collecting or uploading artifacts", () => {
+test("release checks the GUI and both helpers extracted from the NSIS installer before upload", () => {
   const workflow = readRepoFile(".github/workflows/release.yml");
-  assert.match(workflow, /^ {8}run: node scripts\/check-windows-binaries\.mjs target\/release$/m);
   assertOrdered(workflow, [
     "run: corepack pnpm run tauri:build",
-    "- name: Verify Windows binary dependencies and subsystems\n        shell: bash\n        run: node scripts/check-windows-binaries.mjs target/release",
+    "- name: Verify Windows binary dependencies and subsystems",
+    "$installers = @(Get-ChildItem -LiteralPath 'target/release/bundle/nsis' -Filter '*.exe' -File)",
+    "if ($installers.Count -ne 1) { throw",
+    "$payload = New-Item -ItemType Directory",
+    '7z e $installers[0].FullName "-o$($payload.FullName)" hmm-tauri.exe hmm-save-backup-worker.exe hmm-save-backup-installer-cleanup.exe',
+    "if ($LASTEXITCODE -ne 0) { throw",
+    "node scripts/check-windows-binaries.mjs $payload.FullName",
+    "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
     "- name: Collect and rename artifacts",
+    "- name: Generate checksums",
+    "- name: Verify sidecars and uninstall hook are wired into the installer",
     "- name: Create draft release",
+  ], "release.yml");
+});
+
+test("verification-only dispatch skips only publishing and tag pushes cannot overwrite published files", () => {
+  const workflow = readRepoFile(".github/workflows/release.yml");
+  assert.match(workflow, /verify_only:\n +description: [^\n]+\n +type: boolean\n +default: false/);
+  assert.equal(workflow.match(/inputs\.verify_only/g)?.length, 1);
+  assertOrdered(workflow, [
+    "- name: Create draft release\n        if: ${{ !inputs.verify_only }}",
+    "if (-not $release.isDraft)",
+    "$env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and",
+    "$release.targetCommitish -ceq $env:GITHUB_SHA",
+    "foreach ($file in $assets)",
+    "$_.name -ceq $name -and $_.state -eq 'uploaded' -and $_.size -gt 0",
+    "if ($uploaded.Count -ne 1) { throw",
+    "exit 0",
+    'throw "release $tag 已发布，拒绝覆盖其资产。',
+    "gh release edit",
+    "gh release upload",
+    "gh release create",
   ], "release.yml");
 });
 

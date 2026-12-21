@@ -98,7 +98,7 @@ export const onboardingTourCopy = {
           "dashboard-prerequisites": {
             title: "检查前置环境",
             description: "这里只读检查 Stracker's Loader 与 CRCBypass 的文件、配置和已知签名。",
-            bullets: ["缺失或配置错误会阻断需要前置的安装。", "“重新检查”不会写入游戏目录。"],
+            bullets: ["前置缺失或配置有误时仍可安装，但依赖它的 Mod 可能无法正常运行。", "“重新检查”不会写入游戏目录。"],
           },
         },
       },
@@ -325,7 +325,7 @@ export const onboardingTourCopy = {
           "dashboard-prerequisites": {
             title: "Check the prerequisites",
             description: "This read-only check covers the files, configuration, and known signatures of Stracker's Loader and CRCBypass.",
-            bullets: ["Missing or misconfigured prerequisites block installs that need them.", "\"Recheck\" never writes to the game directory."],
+            bullets: ["You can still install Mods if prerequisites are missing or misconfigured. Mods that need them may not work correctly.", "\"Recheck\" never writes to the game directory."],
           },
         },
       },
@@ -552,7 +552,7 @@ export const onboardingTourCopy = {
           "dashboard-prerequisites": {
             title: "前提環境を確認",
             description: "Stracker's Loader と CRCBypass のファイル・設定・既知の署名を読み取り専用で確認します。",
-            bullets: ["欠落や設定ミスは前提が必要なインストールを遮断します。", "「再チェック」はゲームディレクトリへ書き込みません。"],
+            bullets: ["前提ファイルの不足や設定ミスがあってもインストールできますが、依存する Mod は正常に動作しない場合があります。", "「再チェック」はゲームディレクトリへ書き込みません。"],
           },
         },
       },

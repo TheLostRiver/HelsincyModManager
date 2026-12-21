@@ -832,7 +832,7 @@ export function ModLibraryPage({ onAction }: ModLibraryPageProps) {
           failClosedModInstallSummary(items, terminalTask.modId));
       }
 
-      setLifecycleToast(getManagedInstallTerminalToast(terminalTask, terminalRefresh, lifecycleCopyRef.current.terminalToasts));
+      setLifecycleToast(getManagedInstallTerminalToast(terminalTask, terminalRefresh, lifecycleCopyRef.current));
     };
 
     void refreshTerminalFacts();

@@ -1,3 +1,5 @@
+import type { GamePrerequisiteDecisionCode } from "./modInstallPlanTypes";
+
 export type StartImportModTaskInput = {
   archivePath: string;
 };
@@ -33,4 +35,5 @@ export type TaskProgressEventDto = {
   message: string | null;
   error: string | null;
   resultRef: string | null;
+  prerequisiteWarnings?: GamePrerequisiteDecisionCode[];
 };

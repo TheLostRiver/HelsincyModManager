@@ -9,6 +9,7 @@ registerReactTestModules({
   "shared/feedback/index.ts": `import React from "react"; export const Dialog = (props) => React.createElement("section", null, React.createElement("button", { onClick: props.onClose, "data-close": true }, "close"), props.children, props.footer);`,
   "features/mods/ModInstallationProvider.tsx": `export const useModInstallation = () => ({ installationScopeId: globalThis.__pluginFlows.profileId });`,
   "features/mods/ModLifecycleFeedback.tsx": `import React from "react"; export const InstallPlanDetailSheet = ({ state, children }) => React.createElement("section", { "data-state": state.status }, children);`,
+  "shared/feedback/useModalFocusTrap.ts": `export function useModalFocusTrap() {}`,
   // Floating positioning/focus is covered by the browser suite; keep open/closed content here.
   "features/replacements/RetargetPopover.tsx": `import React, { useState } from "react"; export function RetargetPopover({ trigger, children, feedback }) { const [open, setOpen] = useState(false); return React.createElement("section", null, React.createElement("button", { onClick: () => setOpen(!open), "aria-expanded": open }, trigger), feedback, open ? children : null); }`,
 }, {
@@ -17,6 +18,7 @@ registerReactTestModules({
 });
 
 const { ModInstallPreview } = await import("../mods/ModInstallPreview.tsx");
+const { BatchModLifecyclePreviewPanel } = await import("../mods/batch-lifecycle/BatchModLifecyclePreviewPanel.tsx");
 const { InstallConfigOverlay } = await import("../install-config/InstallConfigOverlay.tsx");
 const { PackageContentTreeView } = await import("../install-config/PackageContentTreeView.tsx");
 const { useModReinstallWorkflow } = await import("../mods/useModReinstallWorkflow.ts");
@@ -115,6 +117,37 @@ test("ordinary install without policy files proceeds once without opening anothe
     (command) => command === "get_mod_plugin_selection" ? null : undefined);
   assert.deepEqual(api.installs, [undefined]);
   assert.equal(api.calls.some((call) => call.command === "set_mod_plugin_selection"), false);
+});
+
+test("missing prerequisites allow plugin confirmation but do not override conflicts", options, async (t) => {
+  for (const hasBlockingConflicts of [false, true]) {
+    const { api, root } = await mount(t, (api) => React.createElement(ModInstallPreview, {
+      target, onClose() {}, onInstall: (revision) => api.installs.push(revision),
+    }), {}, (command) => command === "preview_imported_mod_install_plan" ? {
+      actions: [{ targetPath: "nativePC/resource.bin" }], conflicts: [], hasBlockingConflicts,
+      prerequisiteDecision: { status: "warning", rulesVersion: 1, codes: ["missing_required_file"] },
+    } : undefined);
+    assert.equal(button(root, copy.confirm).props.disabled, hasBlockingConflicts);
+    await act(async () => button(root, copy.confirm).props.onClick());
+    assert.deepEqual(api.installs, hasBlockingConflicts ? [] : ["revision-a"]);
+  }
+});
+
+test("batch preview shows a missing prerequisite without disabling confirmation", options, async (t) => {
+  const { root } = await mount(t, () => React.createElement(BatchModLifecyclePreviewPanel, {
+    workflowState: {
+      status: "preview-ready",
+      request: { operation: "install", items: [{ operation: "install", modId: "mod-a", revisionId: "rev", layer: { name: "base", priority: 0 } }] },
+      preview: {
+        status: "ready", previewToken: "preview", readyItemCount: 1, blockedItemCount: 0,
+        actionSummary: { actions: 1, retained: 0, added: 1, replaced: 0, stale: 0 },
+        prerequisiteWarnings: ["missing_required_file"],
+      },
+    },
+    resolution: { excluded: [], unresolvable: [] }, policy: "stop_on_failure",
+  }));
+  assert.match(textOf(root.toJSON()), /缺少必要前置文件/);
+  assert.equal(root.root.findByProps({ className: "batch-panel__confirm" }).props.disabled, false);
 });
 
 test("ordinary preview cannot confirm an empty install plan", options, async (t) => {

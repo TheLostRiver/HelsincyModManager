@@ -19,6 +19,7 @@ import type { BatchModLifecycleWorkflowState } from "./batchModLifecycleWorkflow
 import "./BatchModLifecyclePanel.css";
 import { PluginSelectionPanel } from "../../install-plugins/PluginSelectionPanel";
 import type { PluginInventory } from "../../install-plugins/pluginSelectionTypes";
+import { modLifecycleCopy } from "../modLifecycleCopy";
 
 export type BatchModLifecyclePreviewPanelProps = {
   writeDisabled?: boolean;
@@ -54,6 +55,7 @@ function operationOf(state: BatchModLifecycleWorkflowState): "install" | "uninst
 function PreviewSummary({ preview }: { preview: BatchModLifecyclePreviewDto }) {
   const { locale } = useI18n();
   const panelCopy = resolveCopy(batchModLifecycleCopy, locale).previewPanel;
+  const prerequisite = resolveCopy(modLifecycleCopy, locale).prerequisite;
   const summary = preview.actionSummary;
   return (
     <section className="batch-panel__summary" aria-label={panelCopy.summaryAria}>
@@ -69,6 +71,17 @@ function PreviewSummary({ preview }: { preview: BatchModLifecyclePreviewDto }) {
         <span>{panelCopy.staleCount(summary.stale)}</span>
         <span>{panelCopy.actionCount(summary.actions)}</span>
       </div>
+      {preview.prerequisiteWarnings?.length ? (
+        <div className="batch-panel__prerequisite-note" role="status">
+          <AlertTriangle size={14} aria-hidden="true" />
+          <div>
+            {prerequisite.warning}
+            <ul>
+              {preview.prerequisiteWarnings.map((code) => <li key={code}>{prerequisite.codes[code]}</li>)}
+            </ul>
+          </div>
+        </div>
+      ) : null}
       {preview.blockedItemCount > 0 && (
         <p className="batch-panel__blocked-note" role="status">
           <AlertTriangle size={14} aria-hidden="true" />

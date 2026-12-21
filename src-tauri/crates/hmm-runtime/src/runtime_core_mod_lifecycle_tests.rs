@@ -627,8 +627,8 @@ fn headless_composition_retargets_staging_commits_and_persists_binding_snapshot(
 }
 
 #[test]
-fn headless_composition_blocks_initial_retarget_when_required_prerequisites_are_missing() {
-    let temp = tempfile::tempdir().expect("create blocked retarget temp root");
+fn headless_composition_warns_and_installs_initial_retarget_without_prerequisites() {
+    let temp = tempfile::tempdir().expect("create retarget temp root");
     let app_data_dir = temp.path().join("app-data");
     let game_root = temp.path().join("game");
     let archive_path = temp.path().join("armor-v1.zip");
@@ -667,10 +667,10 @@ fn headless_composition_blocks_initial_retarget_when_required_prerequisites_are_
     let preflight = state
         .initial_retarget_install_preflight
         .preview(preview_request.clone())
-        .expect("preview blocked retarget plan");
+        .expect("preview retarget plan");
     assert_eq!(
         preflight.prerequisite_decision.status,
-        hmm_app::GamePrerequisiteDecisionStatus::Blocked
+        hmm_app::GamePrerequisiteDecisionStatus::Warning
     );
     assert_eq!(
         preflight.prerequisite_decision.codes,
@@ -691,23 +691,27 @@ fn headless_composition_blocks_initial_retarget_when_required_prerequisites_are_
     let task = state
         .retarget_install_tasks
         .start_retarget_install_task(request.clone())
-        .expect("register blocked retarget task");
-    let error = state
+        .expect("register retarget task");
+    assert_eq!(snapshot_file_tree(&game_root), baseline);
+    state
         .retarget_install_task_runner
         .run_retarget_install_task(&task.task_id, request)
-        .expect_err("missing prerequisites must block retarget install");
+        .expect("missing prerequisites must allow retarget install");
 
     assert_eq!(
-        error.events.last().and_then(|event| event.error.as_deref()),
-        Some("install_retarget_failed:prerequisite")
+        fs::read(game_root.join(ARMOR_RETARGETED_TARGET)).expect("read retargeted armor file"),
+        ARMOR_FIXTURE_BYTES
     );
-    assert_eq!(snapshot_file_tree(&game_root), baseline);
     assert_no_retarget_staging(&app_data_dir);
-    assert!(
+    let manifest =
         JsonInstallManifestRepository::new(app_data_dir.join("install").join("manifests"))
             .load_manifest(&profile_id)
-            .expect("load blocked retarget manifest")
-            .is_none()
+            .expect("load retarget manifest")
+            .expect("retarget manifest exists");
+    assert_eq!(manifest.entries.len(), 1);
+    assert_eq!(
+        manifest.entries[0].target_path.as_str(),
+        ARMOR_RETARGETED_TARGET
     );
 }
 

@@ -60,6 +60,8 @@ pub struct TaskProgressEvent {
     pub message: Option<String>,
     pub error: Option<String>,
     pub result_ref: Option<String>,
+    /// Stable codes only, for install completion without a separate preview.
+    pub prerequisite_warnings: Vec<crate::GamePrerequisiteDecisionCode>,
 }
 
 impl TaskProgressEvent {
@@ -79,6 +81,7 @@ impl TaskProgressEvent {
             message: None,
             error: None,
             result_ref: None,
+            prerequisite_warnings: Vec::new(),
         }
     }
 }

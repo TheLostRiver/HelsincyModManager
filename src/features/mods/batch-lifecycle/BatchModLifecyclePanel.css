@@ -111,7 +111,8 @@
   font-size: 13px;
 }
 
-.batch-panel__blocked-note {
+.batch-panel__blocked-note,
+.batch-panel__prerequisite-note {
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -121,6 +122,16 @@
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
   font-size: 13px;
+}
+
+.batch-panel__prerequisite-note > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.batch-panel__prerequisite-note ul {
+  margin: 4px 0 0;
+  padding-inline-start: 1.25em;
 }
 
 .batch-panel__excluded {
