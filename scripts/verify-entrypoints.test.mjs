@@ -128,7 +128,29 @@ test("release checks the GUI and both helpers extracted from the NSIS installer 
     "node scripts/check-windows-binaries.mjs $payload.FullName",
     "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
     "- name: Collect and rename artifacts",
+    "- name: Generate checksums",
+    "- name: Verify sidecars and uninstall hook are wired into the installer",
     "- name: Create draft release",
+  ], "release.yml");
+});
+
+test("verification-only dispatch skips only publishing and tag pushes cannot overwrite published files", () => {
+  const workflow = readRepoFile(".github/workflows/release.yml");
+  assert.match(workflow, /verify_only:\n +description: [^\n]+\n +type: boolean\n +default: false/);
+  assert.equal(workflow.match(/inputs\.verify_only/g)?.length, 1);
+  assertOrdered(workflow, [
+    "- name: Create draft release\n        if: ${{ !inputs.verify_only }}",
+    "if (-not $release.isDraft)",
+    "$env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and",
+    "$release.targetCommitish -ceq $env:GITHUB_SHA",
+    "foreach ($file in $assets)",
+    "$_.name -ceq $name -and $_.state -eq 'uploaded' -and $_.size -gt 0",
+    "if ($uploaded.Count -ne 1) { throw",
+    "exit 0",
+    'throw "release $tag 已发布，拒绝覆盖其资产。',
+    "gh release edit",
+    "gh release upload",
+    "gh release create",
   ], "release.yml");
 });
 
