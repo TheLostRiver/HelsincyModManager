@@ -5,16 +5,16 @@
 
 ---
 
-# Helsincy Mod Manager 0.1.3-alpha
+# Helsincy Mod Manager 0.1.4-alpha
 
-第四个 Alpha 版本 · Fourth Alpha Release
+第五个 Alpha 版本 · Fifth Alpha Release
 
 ---
 
 ## 中文说明
 
-**版本**：`0.1.3-alpha`
-**发布日期**：2026-12-20
+**版本**：`0.1.4-alpha`
+**发布日期**：2026-12-25
 **发布类型**：Alpha —— 主体功能已经可用、界面也已稳定；Alpha 阶段可能存在一些 Bug，欢迎反馈
 **支持平台**：Windows x64（Tier 1）。Linux / Steam Deck 未经实机验证，不作为支持平台。
 
@@ -39,11 +39,20 @@ Mod 管理器：导入与管理 Mod、装备重定向，以及独立于 Mod 功�
 - **手动、自动与系统级后台备份**：支持手动备份与定时自动备份，HMM 完全关闭后仍可由 Windows 计划任务继续运行。
 - **三语界面**：简体中文、日本語、English，可跟随系统语言。
 
-功能细节见 [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.3-alpha/docs/PROJECT_FEATURES.md)。
+功能细节见 [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.4-alpha/docs/PROJECT_FEATURES.md)。
 
 ### 本版本更新
 
-#### 前置文件缺失时也能安装 Mod
+#### DLL 插件结构校验异常时允许明确选择安装
+
+- 修复 nativePC/plugins 下部分 DLL 因结构校验未通过而无法选择安装的问题。结构异常仅显示警告；
+  这些 DLL 默认不勾选，需玩家明确勾选并确认后才安装。
+- 改进 PE 文件结构检查，识别可能省略末尾对齐填充的 DLL。
+- 结构警告不是安全或兼容性保证，请仅安装来自可信来源的插件。
+- 文件冲突检查、路径安全、备份、卸载还原和回滚机制保持不变；上一版本前置文件缺失时
+  允许安装 Mod 的行为继续保留。
+
+#### 继续支持前置文件缺失时安装 Mod
 
 过去，即使某个 Mod 不需要加载器，缺少前置文件也会挡住安装。现在，**即使没有安装任何前置文件，
 也可以先安装 Mod**。加载器配置有误或签名未验证时同样只显示提醒。
@@ -91,14 +100,14 @@ Mod 管理器：导入与管理 Mod、装备重定向，以及独立于 Mod 功�
 
 ### 校验
 
-下载后，用下方附件 [SHA256SUMS-0.1.3-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.3-alpha/SHA256SUMS-0.1.3-alpha.txt) 核对 Windows x64 安装包的 SHA-256。
+下载后，用下方附件 [SHA256SUMS-0.1.4-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.4-alpha/SHA256SUMS-0.1.4-alpha.txt) 核对 Windows x64 安装包的 SHA-256。
 
 ---
 
 ## English
 
-**Version**: `0.1.3-alpha`
-**Release date**: 2026-12-20
+**Version**: `0.1.4-alpha`
+**Release date**: 2026-12-25
 **Release type**: Alpha — core features are usable and the UI is stable; expect some bugs during the Alpha stage
 **Supported platform**: Windows x64 (Tier 1). Linux / Steam Deck are unverified and not supported.
 
@@ -133,11 +142,20 @@ backups that stay independent of mod management.
   backups that keep running via a Windows scheduled task after HMM is fully closed.
 - **Trilingual UI**: 简体中文, 日本語, English, with an option to follow the system language.
 
-See [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.3-alpha/docs/PROJECT_FEATURES.md) for details.
+See [docs/PROJECT_FEATURES.md](https://github.com/TheLostRiver/HelsincyModManager/blob/v0.1.4-alpha/docs/PROJECT_FEATURES.md) for details.
 
 ### Updated in this release
 
-#### Install mods even when prerequisites are missing
+#### Explicit opt-in for DLL plugins with structural warnings
+
+- DLLs under nativePC/plugins that fail structural validation now show a warning instead of being
+  unavailable for selection. Warned DLLs start unchecked and require explicit selection and confirmation.
+- Improved PE structure checks to recognize DLLs that may omit trailing alignment padding.
+- A structural warning is not a safety or compatibility guarantee. Install plugins only from trusted sources.
+- File-conflict checks, path safety, backups, uninstall restoration, and rollback remain in place.
+  The previous release's ability to install mods with missing prerequisites is retained.
+
+#### Continue installing mods even when prerequisites are missing
 
 Previously, missing prerequisites could block every mod, even those that did not need a loader.
 **You can now install mods without any prerequisites installed.** Missing files, loader configuration
@@ -193,4 +211,4 @@ Click **More info** → **Run anyway** to continue.
 
 ### Verification
 
-Check the Windows x64 installer against [SHA256SUMS-0.1.3-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.3-alpha/SHA256SUMS-0.1.3-alpha.txt) attached below.
+Check the Windows x64 installer against [SHA256SUMS-0.1.4-alpha.txt](https://github.com/TheLostRiver/HelsincyModManager/releases/download/v0.1.4-alpha/SHA256SUMS-0.1.4-alpha.txt) attached below.
