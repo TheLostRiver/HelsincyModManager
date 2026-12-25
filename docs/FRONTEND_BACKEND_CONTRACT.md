@@ -758,7 +758,7 @@ candidateRevisionId 相同，且不能同时提供 replacementTargets 或绑定�
 `PluginInventoryDto` 为 `{ gameId, profileId, modId, revisionId, inventoryId, confirmationRequired, files }`。
 每项 file 为 `{ fileId, relativePath, sizeBytes, check, selected, selectable, managed, retainOnly,
 excludedByPackage }`。`relativePath` 只用于展示；`managed` 只表示该 Mod 存在对应记录，不单独证明文件健康。
-`check` 为 `supported | invalid_format | unsupported_architecture | not_dynamic_library | policy_excluded`，
+`check` 为 `supported | short_section_padding | invalid_format | unsupported_architecture | not_dynamic_library | policy_excluded`，
 只描述位置／格式政策，不能解释为恶意代码检测通过。MHW 检查 `nativePC/plugins` 内 Windows x64 DLL，
 不加载或执行文件；根目录 loader 不属于这份选择。
 
@@ -767,7 +767,11 @@ candidate revision。`inventoryId` 由后端绑定 game/profile/Mod/revision、�
 大小、SHA-256 和包级排除状态。修改包内容、内容根或包级排除后旧盘点失效。请求拒绝未知字段，不能
 提交绝对路径、bytes、SHA-256、选择快照、`confirmed` 或 `force`。保存只修改 pending 配置，不写游戏。
 
-新安装的合法插件默认勾选，但必须在既有安装预览中确认。已安装同 revision 的未管理插件默认跳过，
+新安装的 `supported` 插件默认勾选。DLL 格式、架构和标记问题只提醒，`short_section_padding` 表示
+实际长度刚好覆盖节的虚拟大小且差额符合文件对齐。警告项默认不勾选，可手动选择并刷新计划。
+前端以 `selectable` 决定能否选择，包级排除和 `policy_excluded` 仍不允许新增。
+MHW 插件政策版本升至 2，旧版待应用盘点失效，已安装事实仍以清单为准。
+已安装同 revision 的未管理插件默认跳过，
 只有显式选择才可补装；可信旧附件只能保留或明确移除，不能用保留资格授权新安装。受管文件缺失、
 被改动、接管或身份不符仍阻断。应用快照随 InstallPlan、manifest 和 recovery 事务提交；取消／失败
 恢复原 applied 快照与文件，pending 意图可以保留供重试。所有入口使用同一服务，不随卡片挂载扫描。

@@ -3,6 +3,7 @@ use hmm_core::{GameId, InstallTargetPath, PluginSelectionScope, PluginSelectionS
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PluginFileCheck {
     Supported,
+    ShortSectionPadding,
     InvalidFormat,
     UnsupportedArchitecture,
     NotDynamicLibrary,
@@ -13,6 +14,7 @@ impl PluginFileCheck {
     pub fn code(self) -> &'static str {
         match self {
             Self::Supported => "supported",
+            Self::ShortSectionPadding => "short_section_padding",
             Self::InvalidFormat => "invalid_format",
             Self::UnsupportedArchitecture => "unsupported_architecture",
             Self::NotDynamicLibrary => "not_dynamic_library",

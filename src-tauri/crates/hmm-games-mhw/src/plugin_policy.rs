@@ -13,7 +13,7 @@ impl GamePluginPolicy for MhwPluginPolicy {
         "mhw.nativepc-plugin-x64"
     }
     fn policy_version(&self) -> u32 {
-        1
+        2
     }
 
     fn is_candidate(&self, target: &InstallTargetPath) -> bool {
@@ -78,15 +78,36 @@ fn inspect_pe_dll(bytes: &[u8]) -> Option<PluginFileCheck> {
     if table_end > bytes.len() || headers_size < table_end || headers_size > bytes.len() {
         return None;
     }
+    let mut check = PluginFileCheck::Supported;
     for index in 0..sections {
         let section = section_table.checked_add(index.checked_mul(40)?)?;
         let size = usize::try_from(u32_at(bytes, section.checked_add(16)?)?).ok()?;
         let offset = usize::try_from(u32_at(bytes, section.checked_add(20)?)?).ok()?;
-        if size != 0 && (offset < headers_size || offset.checked_add(size)? > bytes.len()) {
+        if size == 0 {
+            continue;
+        }
+        if offset < headers_size {
             return None;
         }
+        if offset.checked_add(size)? > bytes.len() {
+            // 末节不一定是节表最后一项。只在文件刚好覆盖 VirtualSize、
+            // 且差额完全符合文件对齐时给出更精确的警告，不推断 DLL 一定可用。
+            let virtual_size = usize::try_from(u32_at(bytes, section.checked_add(8)?)?).ok()?;
+            let alignment = usize::try_from(u32_at(bytes, optional.checked_add(36)?)?).ok()?;
+            if check != PluginFileCheck::Supported
+                || virtual_size == 0
+                || offset.checked_add(virtual_size)? != bytes.len()
+                || !(512..=65536).contains(&alignment)
+                || !alignment.is_power_of_two()
+                || !offset.is_multiple_of(alignment)
+                || virtual_size.checked_next_multiple_of(alignment)? != size
+            {
+                return None;
+            }
+            check = PluginFileCheck::ShortSectionPadding;
+        }
     }
-    Some(PluginFileCheck::Supported)
+    Some(check)
 }
 
 fn u16_at(bytes: &[u8], offset: usize) -> Option<u16> {

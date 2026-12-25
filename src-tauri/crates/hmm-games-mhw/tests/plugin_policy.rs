@@ -35,6 +35,43 @@ fn candidate_scope_is_only_nativepc_plugin_dlls() {
 }
 
 #[test]
+fn short_padding_is_distinct_from_missing_section_data() {
+    let mut bytes = synthetic_dll();
+    bytes.resize(512 + 692, 0);
+    bytes[124..128].copy_from_slice(&512u32.to_le_bytes()); // FileAlignment
+    bytes[336..340].copy_from_slice(&692u32.to_le_bytes()); // VirtualSize
+    bytes[344..348].copy_from_slice(&1024u32.to_le_bytes());
+    bytes[348..352].copy_from_slice(&512u32.to_le_bytes());
+    assert_eq!(
+        MhwPluginPolicy.inspect(&bytes),
+        PluginFileCheck::ShortSectionPadding
+    );
+    assert_eq!(
+        MhwPluginPolicy.inspect(&bytes[..bytes.len() - 1]),
+        PluginFileCheck::InvalidFormat
+    );
+    for alignment in [0u32, 511, 2048] {
+        let mut malformed = bytes.clone();
+        malformed[124..128].copy_from_slice(&alignment.to_le_bytes());
+        assert_eq!(
+            MhwPluginPolicy.inspect(&malformed),
+            PluginFileCheck::InvalidFormat
+        );
+    }
+    // A padding warning must not stop checks on later entries in the section table.
+    bytes[70] = 2;
+    bytes[148..152].copy_from_slice(&512u32.to_le_bytes());
+    bytes[384..388].copy_from_slice(&1u32.to_le_bytes());
+    assert_eq!(
+        MhwPluginPolicy.inspect(&bytes),
+        PluginFileCheck::InvalidFormat
+    );
+    bytes[384..388].fill(0);
+    bytes.resize(512 + 1024, 0);
+    assert_eq!(MhwPluginPolicy.inspect(&bytes), PluginFileCheck::Supported);
+}
+
+#[test]
 fn plugin_inspection_requires_bounded_x64_pe_dll_structure_without_execution() {
     let original = synthetic_dll();
     assert_eq!(
