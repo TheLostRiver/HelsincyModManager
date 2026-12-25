@@ -5,6 +5,168 @@ use hmm_app::{
 use hmm_core::PackageFileId;
 
 #[test]
+fn dll_only_mod_with_short_padding_can_be_chosen_installed_and_restored_without_prerequisites() {
+    let temp = tempfile::tempdir().unwrap();
+    let app_data = temp.path().join("app-data");
+    let game = temp.path().join("game");
+    prepare_game_root_without_prerequisites(&game);
+    fs::create_dir_all(game.join("nativePC/plugins")).unwrap();
+    fs::write(game.join(PLUGIN), b"baseline").unwrap();
+    let baseline = snapshot_file_tree(&game);
+    let mut dll = synthetic_dll();
+    dll.resize(512 + 692, 0);
+    dll[124..128].copy_from_slice(&512u32.to_le_bytes());
+    dll[336..340].copy_from_slice(&692u32.to_le_bytes());
+    dll[344..348].copy_from_slice(&1024u32.to_le_bytes());
+    dll[348..352].copy_from_slice(&512u32.to_le_bytes());
+    let archive = temp.path().join("only.zip");
+    create_fixture_zip(&archive, &[(PLUGIN, &dll)]);
+    let state = HmmRuntime::from_app_data_dir(app_data.clone()).unwrap();
+    state
+        .game_setup
+        .save_game_directory(GameId::mhw(), game.clone())
+        .unwrap();
+    let mod_id = import_equipment(&state, archive);
+    let profile = ProfileId::new("default");
+    let scope = state
+        .plugin_selection
+        .resolve_scope(GameId::mhw(), profile.clone(), mod_id.clone(), None)
+        .unwrap();
+    let inventory = state.plugin_selection.inventory(&scope).unwrap().unwrap();
+    let file = &inventory.candidates[0];
+    assert_eq!(file.check, hmm_ports::PluginFileCheck::ShortSectionPadding);
+    assert!(file.selectable && !file.selected && !file.retain_only);
+    let chosen = state
+        .plugin_selection
+        .select(
+            &scope,
+            &inventory.selection.inventory_id(),
+            std::slice::from_ref(&file.package_file_id),
+        )
+        .unwrap();
+    assert!(chosen.candidates[0].selected);
+    assert_eq!(snapshot_file_tree(&game), baseline);
+    install_fixture_revision(&state, &mod_id, &profile);
+    assert_eq!(fs::read(game.join(PLUGIN)).unwrap(), dll);
+    let applied = state.plugin_selection.inventory(&scope).unwrap().unwrap();
+    assert_eq!(applied.selection, chosen.selection);
+    assert_eq!(
+        read_fixture_manifest(&app_data).plugin_selections,
+        vec![chosen.selection]
+    );
+    let request = StartUninstallTaskRequest {
+        game_id: GameId::mhw(),
+        profile_id: profile,
+        mod_id,
+    };
+    let task = state
+        .uninstall_tasks
+        .start_uninstall_task(request.clone())
+        .unwrap();
+    state
+        .uninstall_task_runner
+        .run_uninstall_task(&task.task_id, request)
+        .unwrap();
+    assert_eq!(snapshot_file_tree(&game), baseline);
+}
+
+#[test]
+fn warning_dll_does_not_inherit_consent_from_another_revision() {
+    let fixture = AutomationFixture::new();
+    fixture.install();
+    let old = fixture.scope();
+    let archive = fixture._temp.path().join("candidate.zip");
+    create_fixture_zip(
+        &archive,
+        &[
+            (MODEL, b"next model"),
+            (PLUGIN, b"unknown format"),
+            (TOOL, b"tool"),
+        ],
+    );
+    let (_, candidate) = import_candidate_fixture_revision(
+        &fixture.state,
+        &archive,
+        &fixture.mod_id,
+        &old.revision_id,
+    );
+    let scope = hmm_core::PluginSelectionScope {
+        revision_id: candidate,
+        ..old
+    };
+    let service = &fixture.state.plugin_selection;
+    let inventory = service.inventory(&scope).unwrap().unwrap();
+    let dll = inventory
+        .candidates
+        .iter()
+        .find(|file| file.target_path.as_str() == PLUGIN)
+        .unwrap();
+    assert_eq!(dll.check, hmm_ports::PluginFileCheck::InvalidFormat);
+    assert!(dll.selectable && !dll.selected);
+    let tool = inventory
+        .candidates
+        .iter()
+        .find(|file| file.target_path.as_str() == TOOL)
+        .unwrap();
+    assert!(!tool.selectable);
+    assert!(service
+        .select(
+            &scope,
+            &inventory.selection.inventory_id(),
+            std::slice::from_ref(&tool.package_file_id)
+        )
+        .is_err());
+    let saved = service
+        .select(
+            &scope,
+            &inventory.selection.inventory_id(),
+            std::slice::from_ref(&dll.package_file_id),
+        )
+        .unwrap();
+    assert!(saved
+        .candidates
+        .iter()
+        .any(|file| file.selected && file.package_file_id == dll.package_file_id));
+    assert_eq!(fs::read(fixture.game.join(PLUGIN)).unwrap(), fixture.dll);
+}
+
+#[test]
+fn warning_dll_selection_is_bound_to_the_exact_file_bytes() {
+    use hmm_ports::PluginFileCheck;
+
+    let fixture = AutomationFixture::new();
+    let scope = fixture.scope();
+    let service = &fixture.state.plugin_selection;
+    let path = fixture.package().join(PLUGIN);
+    for (offset, check) in [
+        (68, PluginFileCheck::UnsupportedArchitecture),
+        (87, PluginFileCheck::NotDynamicLibrary),
+        (0, PluginFileCheck::InvalidFormat),
+    ] {
+        let mut bytes = fixture.dll.clone();
+        bytes[offset] = 0;
+        fs::write(&path, &bytes).unwrap();
+        let before = service.inventory(&scope).unwrap().unwrap();
+        let file = &before.candidates[0];
+        assert_eq!(file.check, check);
+        assert!(file.selectable && !file.selected);
+        fixture.choose(true);
+        assert!(service.inventory(&scope).unwrap().unwrap().candidates[0].selected);
+        bytes[400] ^= 1;
+        fs::write(&path, bytes).unwrap();
+        assert!(!service.inventory(&scope).unwrap().unwrap().candidates[0].selected);
+        assert!(service
+            .select(
+                &scope,
+                &before.selection.inventory_id(),
+                std::slice::from_ref(&file.package_file_id)
+            )
+            .is_err());
+    }
+    assert!(!fixture.game.join(PLUGIN).exists());
+}
+
+#[test]
 fn selection_rejects_stale_inventory_foreign_ids_and_scope_drift_without_writes() {
     let fixture = AutomationFixture::new();
     let scope = fixture.scope();

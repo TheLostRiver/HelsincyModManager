@@ -150,6 +150,41 @@ test("batch preview shows a missing prerequisite without disabling confirmation"
   assert.equal(root.root.findByProps({ className: "batch-panel__confirm" }).props.disabled, false);
 });
 
+test("a warning-only DLL can turn an empty plan into an explicit install", options, async (t) => {
+  const { api, root } = await mount(t, (api) => React.createElement(ModInstallPreview, {
+    target, onClose() {}, onInstall: (revision) => api.installs.push(revision),
+  }), {}, (command, input, api) => {
+    if (command === "get_mod_plugin_selection" || command === "set_mod_plugin_selection") {
+      const inventory = api.inventory(input.request);
+      if (command === "set_mod_plugin_selection") {
+        api.chosen = input.request.selectedFileIds.includes("plugin-a");
+      }
+      return { ...inventory, confirmationRequired: false, files: [
+        { ...inventory.files[0], check: "short_section_padding", selected: Boolean(api.chosen) },
+      ] };
+    }
+    if (command === "preview_imported_mod_install_plan") return {
+      actions: api.chosen ? [{ targetPath: "nativePC/plugins/fixture.dll" }] : [],
+      conflicts: [], hasBlockingConflicts: false,
+      prerequisiteDecision: { status: "warning", rulesVersion: 1, codes: ["missing_required_file"] },
+    };
+    return undefined;
+  });
+  assert.equal(pluginCheckbox(root).props.checked, false);
+  assert.equal(pluginCheckbox(root).props.disabled, false);
+  assert.ok(textOf(root.toJSON()).includes(copy.checks.short_section_padding));
+  assert.ok(textOf(root.toJSON()).includes(copy.warning));
+  assert.equal(button(root, copy.confirm).props.disabled, true);
+  await act(async () => pluginCheckbox(root).props.onChange({ target: { checked: true } }));
+  assert.equal(button(root, copy.confirm).props.disabled, false);
+  assert.deepEqual(api.installs, []);
+  await act(async () => pluginCheckbox(root).props.onChange({ target: { checked: false } }));
+  assert.equal(button(root, copy.confirm).props.disabled, true);
+  await act(async () => pluginCheckbox(root).props.onChange({ target: { checked: true } }));
+  await act(async () => button(root, copy.confirm).props.onClick());
+  assert.deepEqual(api.installs, ["revision-a"]);
+});
+
 test("ordinary preview cannot confirm an empty install plan", options, async (t) => {
   const { api, root } = await mount(t, (api) => React.createElement(ModInstallPreview, { target, onClose() {}, onInstall: (revision) => api.installs.push(revision) }), {},
     (command) => command === "preview_imported_mod_install_plan" ? { actions: [], conflicts: [], hasBlockingConflicts: false, prerequisiteDecision } : undefined);

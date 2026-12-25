@@ -225,8 +225,8 @@ impl PluginSelectionService {
                     !entry.adopted && entry.installed_file.as_ref() == Some(&summary)
                 });
             let excluded_by_package = excluded.contains(id.as_str());
-            let selectable =
-                !excluded_by_package && (check == PluginFileCheck::Supported || trusted_existing);
+            let selectable = !excluded_by_package
+                && (check != PluginFileCheck::PolicyExcluded || trusted_existing);
             let previous = applied.and_then(|selection| {
                 selection.files().iter().find(|file| {
                     file.target_path
@@ -234,18 +234,21 @@ impl PluginSelectionService {
                         .eq_ignore_ascii_case(path.as_str())
                 })
             });
+            // 格式警告允许玩家选择，但不能从旧版本的同名 DLL 继承同意。
+            // 当前盘点的显式选择在下方按完整 inventory_id 恢复。
             let selected = selectable
-                && previous.map_or_else(
-                    || {
-                        if same_revision {
-                            trusted_existing
-                        } else {
-                            check == PluginFileCheck::Supported
-                        }
-                    },
-                    |file| file.choice.is_included(),
-                );
-            let retain_only = check != PluginFileCheck::Supported && trusted_existing;
+                && if check == PluginFileCheck::Supported {
+                    previous.map_or(!same_revision || trusted_existing, |file| {
+                        file.choice.is_included()
+                    })
+                } else {
+                    trusted_existing
+                };
+            let retain_only = trusted_existing
+                && (check == PluginFileCheck::PolicyExcluded
+                    || (check != PluginFileCheck::Supported
+                        && previous
+                            .is_none_or(|file| file.choice != PluginFileChoiceKind::Include)));
             files.push(PluginFileChoice {
                 package_file_id: id.clone(),
                 target_path: path.clone(),
@@ -316,7 +319,12 @@ impl PluginSelectionService {
                     .iter()
                     .find(|file| file.package_file_id == candidate.package_file_id)
             }) {
-                candidate.selected = candidate.selectable && previous.choice.is_included();
+                candidate.selected = candidate.selectable
+                    && match previous.choice {
+                        PluginFileChoiceKind::Include => true,
+                        PluginFileChoiceKind::RetainInstalled => candidate.retain_only,
+                        PluginFileChoiceKind::Exclude => false,
+                    };
             }
             let file = files
                 .iter_mut()
